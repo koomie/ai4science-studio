@@ -602,6 +602,8 @@ const CCOLOR = ["mlip", "dft", "training", "llm", "health"];
 function campEvent(m, kind, e) {
   const d = e.data, t = e.ts, st = e.stage, c = m.camp ??= { calls: [], cells: new Map(), stages: [], branches: new Set(), reviews: [], subs: [], recs: [], ops: [], cycle: null };
   const say = (who, tag, text, alert, grp) => { m.feed.push({ t, who, tag, text, alert, grp }); m.keys.push(t); };
+  // The agents' log caps its text fields: a value exactly at a cap was cut there, so it ends in an ellipsis.
+  const cut = (v, ...caps) => v && caps.includes(v.length) ? v.replace(/[\s.,;:]+$/, "") + "…" : v || "";
   if (d.cycle != null) c.cycle = Math.max(c.cycle ?? 0, d.cycle);
   switch (kind) {
     case "llm_call": c.calls.push({ t, role: d.role || "unassigned", agent: d.agent || d.role || "unassigned", model: d.model || "unknown", ok: d.ok !== false, fb: !!d.fallback, tin: d.input_tokens || 0, tout: d.output_tokens || 0, sec: d.seconds || 0, wait: d.queue_s || 0 }); break;
@@ -609,18 +611,18 @@ function campEvent(m, kind, e) {
       const key = d.branch + "|" + st; if (!c.cells.has(key)) c.cells.set(key, []);
       c.cells.get(key).push({ t, state: d.state, note: d.note }); c.branches.add(d.branch); if (!c.stages.includes(st)) c.stages.push(st);
       if (d.state === "awaiting_approval") say("coordinator", `${st} needs approval`, `${d.branch}.`, false, ["capprove|" + st, d.branch]);
-      else if (d.state === "waiting_operations" || d.state === "waiting_budget") say("coordinator", `${st} paused`, `${d.branch}: ${d.note || d.state}.`, false, [`cwait|${st}|${d.state === "waiting_budget" ? "budget" : "operations"}`, d.branch]);
+      else if (d.state === "waiting_operations" || d.state === "waiting_budget") say("coordinator", `${st} paused`, `${d.branch}: ${cut(d.note, 300) || d.state}.`.replace("….", "…"), false, [`cwait|${st}|${d.state === "waiting_budget" ? "budget" : "operations"}`, d.branch]);
       break;
     }
     case "review": c.reviews.push({ t, stage: st, branch: d.branch, verdict: d.verdict, mode: d.mode }); if (d.verdict === "suspicious") say("reviewer", `${st} flagged suspicious`, `${d.branch}${d.assessment ? ": assessed " + d.assessment : ""}.`, true, ["creview|" + st, d.branch]); break;
-    case "submitted": { const ids = d.job_ids || []; c.subs.push({ t, stage: st, branch: d.branch, jobs: ids, nh: +d.node_hours || 0 }); say("coordinator", `submitted ${st}`, `${d.branch}: Slurm job${ids.length > 1 ? "s" : ""} ${ids.join(", ")} · ${+d.node_hours || 0} node-hours reserved.`, false, ["csub|" + st, d.branch]); break; }
+    case "submitted": { const ids = d.job_ids || []; c.subs.push({ t, stage: st, branch: d.branch, jobs: ids, nh: +d.node_hours || 0 }); say("coordinator", `submitted ${st}`, `${d.branch}: Slurm job${ids.length > 1 ? "s" : ""} ${ids.join(", ")} · ${+d.node_hours || 0} node-hours requested.`, false, ["csub|" + st, d.branch]); break; }
     case "job_record": c.recs.push({ t, stage: st, branch: d.branch, jobs: d.job_ids || [], end: d.end_state, used: d.node_hours_used || 0, run: d.run_h || 0, wait: d.queue_wait_h || 0 }); break;
-    case "stage_failed": say("coordinator", `${st} failed`, `${d.branch}: exit code ${d.exit_code}${d.signature ? " · " + d.signature : ""}`, true, ["cfail|" + st, d.branch]); break;
-    case "job_failed": say("coordinator", `${st} jobs failed`, `${d.branch}: ${d.why || ""}`, true, ["cjobfail|" + st, d.branch]); break;
-    case "operations_decision": c.ops.push(t); say("operations", `decision: ${d.action}`, d.reason || ""); break;
-    case "optional_stage_decision": say("coordinator", `optional stage ${st}: ${d.action}`, `${d.branch}: ${d.reason || ""}`); break;
-    case "supervisor_repair": say("operations", `repair ${d.outcome}`, d.signature || "", d.outcome !== "applied"); break;
-    case "supervisor_action": say("operations", `action: ${d.action || "unknown"}`, d.reason || ""); break;
+    case "stage_failed": say("coordinator", `${st} failed`, `${d.branch}: exit code ${d.exit_code}${d.signature ? " · " + cut(d.signature, 79, 80, 160) : ""}`, true, ["cfail|" + st, d.branch]); break;
+    case "job_failed": say("coordinator", `${st} jobs failed`, `${d.branch}: ${cut(d.why, 300)}`, true, ["cjobfail|" + st, d.branch]); break;
+    case "operations_decision": c.ops.push(t); say("operations", `decision: ${d.action}`, cut(d.reason, 500)); break;
+    case "optional_stage_decision": say("coordinator", `optional stage ${st}: ${d.action}`, `${d.branch}: ${cut(d.reason, 500)}`); break;
+    case "supervisor_repair": say("operations", `repair ${d.outcome}`, cut(d.signature, 79, 80, 160), d.outcome !== "applied"); break;
+    case "supervisor_action": say("operations", `action: ${d.action || "unknown"}`, cut(d.reason, 300)); break;
     case "campaign_reset": say("operations", "campaign reset", d.reason || ""); break;
     case "env_check": if (d.drift) say("operations", "environment drift", `Run ${d.run_id}.`, true); break;
   }
