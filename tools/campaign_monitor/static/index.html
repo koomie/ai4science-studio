@@ -83,6 +83,7 @@ main > .card.agentcard { overflow-y: auto; }
 .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; font-size: 12px; align-items: center; }
 .head h2 { white-space: nowrap; margin-right: 16px; }
 .legend span { white-space: nowrap; }
+.legend .key { padding-left: 14px; border-left: 1px solid var(--step); } .legend .key i { margin-left: 10px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
 .head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
 .head h2 { margin: 0; }
@@ -148,6 +149,9 @@ body.observed #hview { grid-template-columns: minmax(0, 1fr) 430px; }
 #tl .stepbar.on { fill: var(--text); }
 #tl .steplabel { fill: var(--text); pointer-events: none; }
 #tl .steplabel.on { fill: var(--surface); }
+#tl .stepbar.camp.past { fill: var(--good); }
+#tl .stepbar.camp.bad.past { fill: var(--critical); }
+#tl .steplabel.out { fill: var(--text2); }
 #tl .future { fill: var(--surface); opacity: .62; pointer-events: none; }
 #tl .playhead { stroke: var(--text); stroke-width: 1.5; pointer-events: none; }
 #tl .hover { stroke: var(--axis); stroke-width: 1; pointer-events: none; }
@@ -266,6 +270,24 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
 .nm2 .hc { height: 14px; border-radius: 2px; }
 .nm2 .hc.na { background: var(--wash); box-shadow: none; }
 .drill { margin-top: 10px; min-height: 52px; }
+body:not(.camp) .campstat, body:not(.camp) #smx, body.camp #sg, body.camp .stat.sched, body.camp.nonodes .stat.gpustat { display: none; }
+body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
+.stat span { white-space: nowrap; }
+.rolechip.t-llm { --tc: #1c6fc9; }
+#grid.camp { display: block; overflow-y: auto; }
+#grid.camp h3 { font-size: 12px; font-weight: 600; margin: 18px 0 8px; }
+#grid.camp h3:first-child { margin-top: 0; }
+.acct.subs td:nth-child(2), .acct.subs td:nth-child(5), .acct.subs th:nth-child(2), .acct.subs th:nth-child(5) { text-align: left; }
+.acct .cs { display: inline-flex; align-items: center; gap: 6px; }
+.acct td i.st { width: 14px; height: 14px; border-radius: 50%; margin-right: 0; }
+.mx { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+.mx th { font-weight: 600; color: var(--text2); text-align: left; padding: 0 8px 8px; position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.mx td { padding: 3px 8px; border-top: 1px solid var(--grid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx td.sn { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding-left: 0; } .mx th:first-child { padding-left: 0; }
+.mx td.rv { color: var(--text2); font-variant-numeric: tabular-nums; }
+.mx .cs { display: inline-flex; align-items: center; gap: 6px; color: var(--text2); }
+.mx .cs.failed { color: var(--critical); font-weight: 600; } .mx .cs.running, .mx .cs.blocked, .mx .cs.waiting-approval { color: var(--text); }
+.mx td[data-cc]:hover { background: var(--wash); }
 </style>
 </head>
 <body>
@@ -274,9 +296,13 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
   <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware">Hardware</button></div>
   <span class="pill" id="mode"><i></i><span></span></span>
   <div class="stat"><span>Elapsed</span><b id="s-elapsed">–</b></div>
-  <div class="stat"><span>Cycle</span><b id="s-round">–</b></div>
+  <div class="stat cycle"><span>Cycle</span><b id="s-round">–</b></div>
   <div class="stat jobonly" id="s-agents-box"><span>Agents running</span><b id="s-agents">–</b></div>
-  <div class="stat"><span>GPUs in use</span><b id="s-gpus">–</b></div>
+  <div class="stat gpustat"><span>GPUs in use</span><b id="s-gpus">–</b></div>
+  <div class="stat campstat"><span>LLM calls</span><b id="s-calls">–</b></div>
+  <div class="stat campstat"><span>Tokens</span><b id="s-tokens">–</b></div>
+  <div class="stat campstat campjobs"><span>Slurm jobs</span><b id="s-jobs">–</b></div>
+  <div class="stat campstat campjobs"><span>Node-hours</span><b id="s-nh">–</b></div>
   <div class="stat omni"><span>GPU power</span><b id="s-power">–</b></div>
   <div class="stat omni"><span>GPU energy</span><b id="s-energy">–</b></div>
   <div class="stat sched"><span>Tasks running</span><b id="s-run">–</b></div>
@@ -299,7 +325,7 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
   <div class="tiles" id="tiles"></div>
   <section class="card" id="stagecard">
     <div class="head"><h2>Campaign stages</h2><span class="muted" id="stage-note" style="margin-right:auto;padding-left:12px;font-size:12px"></span><div class="legend" id="stage-legend"></div></div>
-    <div id="stagewrap"><svg id="sg"></svg></div>
+    <div id="stagewrap"><svg id="sg"></svg><div id="smx"></div></div>
   </section>
 </div>
 
@@ -323,7 +349,7 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
     <button id="b-live" title="Jump to the end, or follow a live campaign (End)" aria-label="Jump to the end"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 3v10L10 8z"/><rect x="11.5" y="3" width="2" height="10" rx="0.5"/></svg></button>
     <span class="clock" id="clock">00:00</span>
     <span class="muted" id="hint">Arrows step between events · click or drag the timeline to scrub</span>
-    <span class="sp"><span class="muted">Speed</span><button data-sp="1">1×</button><button data-sp="4">4×</button><button data-sp="16">16×</button></span>
+    <span class="sp" id="speeds"></span>
   </div>
 </section>
 <div id="empty">Waiting for campaign events…</div>
@@ -357,6 +383,7 @@ function build(evs) {
   const open = new Map();
   for (const e of evs) {
     const d = e.data, t = e.ts;
+    if (e.kind.startsWith(CA)) { campEvent(m, e.kind.slice(CA.length), e); continue; }
     m.jobs.add(e.job); if (e.stage) m.stage = e.stage;
     switch (e.kind) {
       case "node.registered": m.nodes.set(d.node, { gpus: d.gpus, health: [{ t, ok: true, checks: [] }] }); break;
@@ -458,13 +485,14 @@ function build(evs) {
     m.feed.push({ t: r[w].t, who: "GPU health agents", tag: `testing ${r.length} GPU${r.length > 1 ? "s" : ""}`, text: `${ns.length === 1 ? ns[0] : ns.length + " nodes"} · health tests running; no work is placed on a GPU under test.` });
     m.keys.push(r[w].t);
   }
+  if (m.camp) campFinish(m);
   m.feed.sort((x, y) => x.t - y.t);
   m.feed = groupFeed(m.feed);
   m.omni.forEach((o, i) => { const prev = m.omni[i - 1]; o.kwh = prev ? prev.kwh + prev.kw * Math.min(30, o.t - prev.t) / 3600 : 0; });
   // per-label GPU accounting, cumulative at each Omnistat sample
   m.labelled = m.omni.some(o => Object.values(o.g).some(c => c.kind));
   m.kindPool = {}; m.acc = { kind: [], pool: [], phase: [] }; m.dom = { mem: [0, 1], util: [0, 100], power: [0, 1], temp: [Infinity, -Infinity] };
-  const phaseAt = t => m.steps.find(s => s.agent === "phase" && s.t0 <= t && (s.t1 == null || t < s.t1))?.step, tot = { kind: {}, pool: {}, phase: {} };
+  const phaseAt = t => m.steps.find(s => (s.agent === "phase" || s.agent === "job step") && s.t0 <= t && (s.t1 == null || t < s.t1))?.step, tot = { kind: {}, pool: {}, phase: {} };
   m.omni.forEach((o, i) => {
     const dt = i ? Math.min(30, o.t - m.omni[i - 1].t) : 0;
     for (const [key, c] of Object.entries(o.g)) {
@@ -495,7 +523,7 @@ function build(evs) {
   for (const [a, b] of m.tests) { ch.push([a, "health", 1]); ch.push([b, "health", -1]); }
   ch.sort((a, b) => a[0] - b[0]);
   const cur = zero();
-  if (!m.agents.size) for (const st of m.steps) if (!["phase", "job step"].includes(st.agent) && !m.agents.has(st.agent)) m.agents.set(st.agent, { agent: st.agent, role: "workflow" });
+  if (!m.agents.size) for (const st of m.steps) if (!["phase", "job step"].includes(st.agent) && !st.camp && !m.agents.has(st.agent)) m.agents.set(st.agent, { agent: st.agent, role: "workflow" });
   m.usage = [{ t: m.t0, ...cur }];
   for (const [t, kind, n] of ch) { if (t === Infinity) break; if (kind in cur) cur[kind] += n; m.usage.push({ t, ...cur }); }
   return m;
@@ -510,6 +538,12 @@ const GROUPS = {
   undrain: (n, s, by) => ({ who: by, tag: `returned ${n} GPUs to service`, text: `${s}.` }),
   retest: (n, s, by) => ({ who: by, tag: `asked for ${n} retests`, text: `${s}.` }),
   move: (n, s, by, frm, to) => ({ who: by, tag: `reassigned ${n} nodes`, text: `${frm} pool → ${to} pool: ${s}.` }),
+  capprove: (n, s, stage) => ({ who: "coordinator", tag: `${stage} needs approval on ${n} branches`, text: `${s}.` }),
+  cwait: (n, s, stage, why) => ({ who: "coordinator", tag: `${stage} paused on ${n} branches`, text: `Waiting for ${why}: ${s}.` }),
+  csub: (n, s, stage) => ({ who: "coordinator", tag: `submitted ${stage} for ${n} branches`, text: `${s}.` }),
+  cfail: (n, s, stage) => ({ who: "coordinator", tag: `${stage} failed on ${n} branches`, text: `${s}.`, alert: true }),
+  cjobfail: (n, s, stage) => ({ who: "coordinator", tag: `${stage} jobs failed on ${n} branches`, text: `${s}.`, alert: true }),
+  creview: (n, s, stage) => ({ who: "reviewer", tag: `${stage} flagged suspicious on ${n} branches`, text: `${s}.`, alert: true }),
 };
 function meanCells(v) {
   const mean = k => v.some(x => x[k] != null) ? v.reduce((a, x) => a + (x[k] || 0), 0) / v.length : null;
@@ -554,10 +588,138 @@ let curPlan = null;
 const lanes = () => [...M.agents].filter(([, a]) => a.role === "workflow" || a.role === "supervisor").map(([k]) => k);
 const healthAt = (n, t) => { let h = n.health[0]; for (const x of n.health) if (x.t <= t) h = x; return h; };
 
+// ---------- campaign agents (Studio tools/campaign_agents): LLM calls, stage states per hypothesis branch, Slurm submissions
+const CA = "campaign_agents.";
+const CSTATE = { done: "done", failed: "failed", running: "running", submitted: "queued", awaiting_approval: "waiting-approval", waiting_shared: "blocked", waiting_operations: "blocked", waiting_budget: "blocked", blocked_upstream: "blocked", planned: "not-started", pending: "not-started", skipped: "not-started" };
+const CSHORT = { awaiting_approval: "approval", waiting_shared: "shared wait", waiting_operations: "paused", waiting_budget: "budget wait", blocked_upstream: "blocked" };
+const CCOLOR = ["mlip", "dft", "training", "llm", "health"];
+function campEvent(m, kind, e) {
+  const d = e.data, t = e.ts, st = e.stage, c = m.camp ??= { calls: [], cells: new Map(), stages: [], branches: new Set(), reviews: [], subs: [], recs: [], ops: [], cycle: null };
+  const say = (who, tag, text, alert, grp) => { m.feed.push({ t, who, tag, text, alert, grp }); m.keys.push(t); };
+  if (d.cycle != null) c.cycle = Math.max(c.cycle ?? 0, d.cycle);
+  switch (kind) {
+    case "llm_call": c.calls.push({ t, role: d.role || "unassigned", agent: d.agent || d.role || "unassigned", model: d.model || "unknown", ok: d.ok !== false, fb: !!d.fallback, tin: d.input_tokens || 0, tout: d.output_tokens || 0, sec: d.seconds || 0, wait: d.queue_s || 0 }); break;
+    case "stage_state": {
+      const key = d.branch + "|" + st; if (!c.cells.has(key)) c.cells.set(key, []);
+      c.cells.get(key).push({ t, state: d.state, note: d.note }); c.branches.add(d.branch); if (!c.stages.includes(st)) c.stages.push(st);
+      if (d.state === "awaiting_approval") say("coordinator", `${st} needs approval`, `${d.branch}.`, false, ["capprove|" + st, d.branch]);
+      else if (d.state === "waiting_operations" || d.state === "waiting_budget") say("coordinator", `${st} paused`, `${d.branch}: ${d.note || d.state}.`, false, [`cwait|${st}|${d.state === "waiting_budget" ? "budget" : "operations"}`, d.branch]);
+      break;
+    }
+    case "review": c.reviews.push({ t, stage: st, branch: d.branch, verdict: d.verdict, mode: d.mode }); if (d.verdict === "suspicious") say("reviewer", `${st} flagged suspicious`, `${d.branch}${d.assessment ? ": assessed " + d.assessment : ""}.`, true, ["creview|" + st, d.branch]); break;
+    case "submitted": { const ids = d.job_ids || []; c.subs.push({ t, stage: st, branch: d.branch, jobs: ids, nh: +d.node_hours || 0 }); say("coordinator", `submitted ${st}`, `${d.branch}: Slurm job${ids.length > 1 ? "s" : ""} ${ids.join(", ")} · ${+d.node_hours || 0} node-hours reserved.`, false, ["csub|" + st, d.branch]); break; }
+    case "job_record": c.recs.push({ t, stage: st, branch: d.branch, jobs: d.job_ids || [], end: d.end_state, used: d.node_hours_used || 0, run: d.run_h || 0, wait: d.queue_wait_h || 0 }); break;
+    case "stage_failed": say("coordinator", `${st} failed`, `${d.branch}: exit code ${d.exit_code}${d.signature ? " · " + d.signature : ""}`, true, ["cfail|" + st, d.branch]); break;
+    case "job_failed": say("coordinator", `${st} jobs failed`, `${d.branch}: ${d.why || ""}`, true, ["cjobfail|" + st, d.branch]); break;
+    case "operations_decision": c.ops.push(t); say("operations", `decision: ${d.action}`, d.reason || ""); break;
+    case "optional_stage_decision": say("coordinator", `optional stage ${st}: ${d.action}`, `${d.branch}: ${d.reason || ""}`); break;
+    case "supervisor_repair": say("operations", `repair ${d.outcome}`, d.signature || "", d.outcome !== "applied"); break;
+    case "supervisor_action": say("operations", `action: ${d.action || "unknown"}`, d.reason || ""); break;
+    case "campaign_reset": say("operations", "campaign reset", d.reason || ""); break;
+    case "env_check": if (d.drift) say("operations", "environment drift", `Run ${d.run_id}.`, true); break;
+  }
+}
+function campFinish(m) {
+  const c = m.camp, n = {}; c.calls.sort((a, b) => a.t - b.t);
+  for (const k of c.calls) n[k.model] = (n[k.model] || 0) + 1;
+  c.models = Object.keys(n).sort((a, b) => n[b] - n[a]);
+  const top = c.models.slice(0, 4); c.series = c.models.length > 4 ? [...top, "other"] : top;
+  c.color = Object.fromEntries(c.series.map((s, i) => [s, CCOLOR[i]]));
+  // LLM calls per minute by model, in bins of at least a minute
+  const B = c.B = Math.max(60, Math.ceil((m.t1 - m.t0) / 600 / 60) * 60), nb = Math.max(1, Math.ceil((m.t1 - m.t0) / B));
+  c.bins = Array.from({ length: nb }, () => Object.fromEntries(c.series.map(s => [s, 0])));
+  for (const k of c.calls) c.bins[Math.min(nb - 1, Math.floor((k.t - m.t0) / B))][top.includes(k.model) ? k.model : "other"] += 60 / B;
+  c.peak = c.bins.reduce((a, b) => Math.max(a, c.series.reduce((x, s) => x + b[s], 0)), 1);
+  c.maxSec = c.calls.reduce((a, k) => Math.max(a, k.sec), 0);
+  // one timeline bar per stage and round of submissions
+  const by = {}; for (const s of c.subs) (by[s.stage] ??= []).push(s);
+  c.lanes = Object.keys(by);
+  for (const [stage, list] of Object.entries(by)) for (let i = 0, j; i < list.length; i = j) {
+    for (j = i + 1; j < list.length && list[j].t - list[j - 1].t < 120; j++);
+    const grp = list.slice(i, j), ids = new Set(grp.flatMap(s => s.jobs)), recs = c.recs.filter(r => r.stage === stage && r.t >= grp[0].t && r.jobs.some(x => ids.has(x))), ends = recs.map(r => r.t);
+    m.steps.push({ agent: stage, step: `${grp.length} branch${grp.length > 1 ? "es" : ""} · ${ids.size} Slurm job${ids.size > 1 ? "s" : ""}`, t0: grp[0].t, t1: ends.length >= grp.length ? Math.max(...ends) : null, camp: true, bad: recs.some(r => r.end !== "completed") });
+  }
+}
+const cellAt = (list, t) => { let s = null; for (const x of list) { if (x.t > t) break; s = x; } return s; };
+const tok = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)}<small> M</small>` : n >= 1e4 ? `${Math.round(n / 1e3)}<small> k</small>` : n.toLocaleString();
+let campCache = null, campHtml = {};
+// Totals over the LLM calls finished by t, plus the agents with a call in flight at t.
+function campAt(t) {
+  const c = M.camp; let lo = 0, hi = c.calls.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (c.calls[mid].t <= t) lo = mid + 1; else hi = mid; }
+  if (!campCache || campCache.m !== M || campCache.n !== lo) {
+    const roles = new Map(), models = new Map(), agents = new Set(); let tin = 0, tout = 0, fail = 0;
+    for (let i = 0; i < lo; i++) {
+      const k = c.calls[i], r = roles.get(k.role) || { n: 0, fail: 0, fb: 0, tok: 0, agents: new Set() }, mo = models.get(k.model) || { n: 0, fail: 0, fb: 0, tin: 0, tout: 0, sec: 0, wait: 0 };
+      roles.set(k.role, r); models.set(k.model, mo); agents.add(k.agent);
+      r.n++; r.tok += k.tin + k.tout; r.agents.add(k.agent); mo.n++; mo.tin += k.tin; mo.tout += k.tout; mo.sec += k.sec; mo.wait += k.wait;
+      if (!k.ok) { r.fail++; mo.fail++; fail++; } if (k.fb) { r.fb++; mo.fb++; }
+      tin += k.tin; tout += k.tout;
+    }
+    campCache = { m: M, n: lo, roles, models, agents, tin, tout, fail };
+  }
+  const fly = new Set(), flyRoles = new Set();
+  for (let i = lo; i < c.calls.length && c.calls[i].t - c.maxSec <= t; i++) { const k = c.calls[i]; if (k.t - k.sec <= t) { fly.add(k.agent); flyRoles.add(k.role); } }
+  return { ...campCache, fly, flyRoles, subs: c.subs.filter(s => s.t <= t), recs: c.recs.filter(r => r.t <= t) };
+}
+function campStats(ca) {
+  const c = M.camp, used = ca.recs.reduce((a, r) => a + r.used, 0);
+  $("s-round").textContent = c.cycle ?? "–";
+  $("s-agents").innerHTML = `${ca.fly.size}<small> / ${ca.agents.size}</small>`; $("s-agents-box").title = "LLM agents with a call in flight, of the agents seen so far";
+  $("s-calls").innerHTML = ca.n.toLocaleString() + (ca.fail ? `<small> · ${ca.fail.toLocaleString()} failed</small>` : "");
+  $("s-tokens").innerHTML = tok(ca.tin + ca.tout);
+  $("s-jobs").textContent = ca.subs.reduce((a, s) => a + s.jobs.length, 0);
+  $("s-nh").innerHTML = `${used.toFixed(1)}<small> used</small>`;
+}
+function campAgents(ca, arow) {
+  const c = M.camp, red = t => `<span style="color:var(--critical)">${t}</span>`; let cells = 0, done = 0, last = -Infinity;
+  for (const l of c.cells.values()) { const s = cellAt(l, T); if (!s) continue; cells++; if (s.state === "done") done++; last = Math.max(last, s.t); }
+  const ops = c.ops.filter(t => t <= T), why = [...M.feed].reverse().find(f => f.who === "operations" && f.t <= T);
+  if (c.cells.size) arow("coordinator", "workflow", T - last < 120, `${done} / ${cells} done`, "", `${ca.subs.length} submissions · ${c.reviews.filter(r => r.t <= T).length} reviews`);
+  if (c.ops.length || why) arow("operations", "resource control", ops.length && T - ops[ops.length - 1] < 120, `${ops.length} decision${ops.length === 1 ? "" : "s"}`, "", esc(why ? `${why.tag}: ${why.text}` : "watches budget, failures and the environment"));
+  for (const [role, r] of [...ca.roles].sort((a, b) => b[1].n - a[1].n))
+    arow(role, "llm agents", ca.flyRoles.has(role), `${r.n.toLocaleString()} call${r.n === 1 ? "" : "s"}`, `<b>${tok(r.tok)}</b> tokens${r.fail ? " · " + red(`${r.fail.toLocaleString()} failed`) : ""}${r.fb ? ` · ${r.fb} fallback${r.fb > 1 ? "s" : ""}` : ""}`, "", r.agents.size > 1 ? r.agents.size : 0);
+}
+function campGrid(ca) {
+  const c = M.camp, f = n => Math.round(n).toLocaleString(), hm = h => h ? mmss(h * 3600) : "–";
+  const mrows = c.models.filter(k => ca.models.has(k)).map(k => { const a = ca.models.get(k), ok = a.n - a.fail;
+    return `<tr><td><i style="background:var(--${c.color[k] || "health"})"></i>${esc(k)}</td><td>${f(a.n)}</td><td>${a.fail ? `<span style="color:var(--critical)">${f(a.fail)}</span>` : "0"}</td><td>${f(a.fb)}</td><td>${f(a.tin)}</td><td>${f(a.tout)}</td><td>${(a.sec / a.n).toFixed(1)} s</td><td>${(a.wait / a.n).toFixed(1)} s</td></tr>`; }).join("");
+  const jrows = c.lanes.map(st => { const su = ca.subs.filter(s => s.stage === st), re = ca.recs.filter(r => r.stage === st); if (!su.length) return "";
+    const ok = re.filter(r => r.end === "completed").length, bad = re.length - ok, mean = k => re.length ? re.reduce((a, r) => a + r[k], 0) / re.length : 0;
+    return `<tr><td>${esc(st)}</td><td>${su.length}</td><td>${su.reduce((a, s) => a + s.jobs.length, 0)}</td><td>${Math.max(0, su.length - re.length)}</td><td>${ok}</td><td>${bad ? `<span style="color:var(--critical)">${bad}</span>` : "0"}</td><td>${re.reduce((a, r) => a + r.used, 0).toFixed(1)}</td><td>${f(su.reduce((a, s) => a + s.nh, 0))}</td><td>${hm(mean("run"))}</td><td>${hm(mean("wait"))}</td></tr>`; }).join("");
+  const html = `<h3>LLM calls by model</h3>` + (mrows ? `<table class="acct"><tr><th>Model</th><th>Calls</th><th>Failed</th><th>Fallbacks</th><th>Input tokens</th><th>Output tokens</th><th>Mean time</th><th>Mean queue</th></tr>${mrows}</table>` : `<div class="muted">No LLM calls yet at this point.</div>`) +
+    `<h3>Slurm jobs by stage</h3>` + (jrows ? `<table class="acct"><tr><th>Stage</th><th>Branches</th><th>Slurm jobs</th><th>Running</th><th>Completed</th><th>Failed</th><th>Node-hours used</th><th title="Node-hours the coordinator budgeted for the submissions (nodes × time limit)">Requested</th><th>Mean run</th><th>Mean queue wait</th></tr>${jrows}</table><div class="note">Running, completed and failed count branches. Each branch submits one or more Slurm jobs per stage.</div>` : `<div class="muted">Nothing submitted to Slurm yet at this point.</div>`);
+  const state = (su, re) => !re ? `${badge("running")}running` : re.end === "completed" ? `${badge("done")}completed` : `${badge("failed")}${esc(re.end || "failed")}`;
+  const srows = ca.subs.map(su => { const re = ca.recs.find(r => r.stage === su.stage && r.branch === su.branch && r.t >= su.t && r.jobs.some(j => su.jobs.includes(j)));
+    return `<tr><td>${esc(su.stage)}</td><td>${esc(su.branch)}</td><td>${mmss(su.t - M.t0)}</td><td>${su.jobs.length > 1 ? `${esc(su.jobs[0])}–${esc(su.jobs[su.jobs.length - 1])} (${su.jobs.length})` : esc(su.jobs[0] ?? "–")}</td><td><span class="cs">${state(su, re)}</span></td><td>${re ? hm(re.run) : mmss(T - su.t)}</td><td>${re ? hm(re.wait) : "–"}</td><td>${re ? re.used.toFixed(2) : "–"}</td></tr>`; }).join("");
+  const all = html + (srows ? `<h3>Submissions · ${ca.subs.length}</h3><table class="acct subs"><tr><th>Stage</th><th>Branch</th><th>Submitted</th><th>Slurm jobs</th><th>State</th><th>Run time</th><th>Queue wait</th><th>Node-hours used</th></tr>${srows}</table><div class="note">One row per stage submission of a branch. Run time, queue wait and node-hours are the coordinator's record for that submission, written when its jobs end.</div>` : "");
+  if (campHtml.grid !== all) { campHtml.grid = all; $("grid").innerHTML = all; }
+}
+function campCampaign() {
+  const c = M.camp, brs = [...c.branches].sort(), by = {}, rv = {}, f = n => n.toLocaleString();
+  const rows = c.stages.map(st => `<tr><td class="sn" title="${esc(st)}">${esc(st)}</td>` + brs.map(b => {
+    const s = cellAt(c.cells.get(b + "|" + st) || [], T); if (!s) return `<td class="muted">–</td>`;
+    const k = CSTATE[s.state] || "unknown"; by[k] = (by[k] || 0) + 1;
+    return `<td data-cc="${esc(b + "|" + st)}"><span class="cs ${k}">${badge(k)}${esc(CSHORT[s.state] || s.state)}</span></td>`; }).join("") +
+    `<td class="rv">${(r => ["ok", "failed", "suspicious"].filter(v => r[v]).map(v => `${r[v]} ${v}`).join(" · ") || "–")(c.reviews.reduce((a, r) => { if (r.stage === st && r.t <= T && r.mode !== "plan") { a[r.verdict] = (a[r.verdict] || 0) + 1; rv[r.verdict] = (rv[r.verdict] || 0) + 1; } return a; }, {}))}</td></tr>`).join("");
+  $("tiles").innerHTML = `<div class="tile"><b>${brs.length * c.stages.length}</b><span>stage runs · ${brs.length} branches × ${c.stages.length} stages</span></div>` +
+    STATE_ORDER.filter(s => s !== "unknown" || by[s]).map(s => `<div class="tile"><b>${by[s] || 0}</b><span>${badge(s)}${LABEL[s]}</span></div>`).join("") +
+    `<div class="tile text"><b>${["ok", "failed", "suspicious"].map(v => `${f(rv[v] || 0)} ${v}`).join(" · ")}</b><span>reviews of executed stages</span></div>`;
+  $("stage-note").textContent = `Cycle ${c.cycle ?? "–"} · one row per stage, one column per hypothesis branch`;
+  const html = `<table class="mx"><colgroup><col style="width:190px">${brs.map(() => "<col>").join("")}<col style="width:210px"></colgroup><thead><tr><th>Stage</th>${brs.map(b => `<th>${esc(b)}</th>`).join("")}<th>Reviews</th></tr></thead><tbody>${rows}</tbody></table>`;
+  if (campHtml.mx !== html) { campHtml.mx = html; $("smx").innerHTML = html; }
+}
+$("smx").addEventListener("pointermove", e => {
+  const td = e.target.closest("[data-cc]"); if (!td || !M?.camp) return tip();
+  const [b, st] = td.dataset.cc.split("|"), s = cellAt(M.camp.cells.get(td.dataset.cc), T), r = M.camp.reviews.filter(r => r.stage === st && r.branch === b && r.t <= T);
+  tip(e, `<b>${esc(st)}</b> · ${esc(b)}<br>${esc(s.state.replace(/_/g, " "))} since ${mmss(s.t - M.t0)}${s.note ? "<br>" + esc(s.note.length > 220 ? s.note.slice(0, 220) + "…" : s.note) : ""}${r.length ? `<br>${r.length} review${r.length > 1 ? "s" : ""}, latest ${esc(r[r.length - 1].verdict)}` : ""}`);
+});
+$("smx").addEventListener("pointerleave", () => tip());
+
 // ---------- timeline (static parts redrawn when the model changes)
 const G = { left: 76, right: 12, laneH: 22, laneGap: 5, healthH: 14, areaH: 92, axisH: 20 };
 function tlGeom() {
-  const w = $("tl").clientWidth, agents = lanes().concat(["phase", "job step"].filter(l => M.steps.some(s => s.agent === l)));
+  const w = $("tl").clientWidth, agents = lanes().concat([...(M.camp?.lanes || []), "phase", "job step"].filter(l => M.steps.some(s => s.agent === l)));
   const lanesH = agents.length * (G.laneH + G.laneGap), areaTop = lanesH + G.healthH + 14;
   const span = Math.max(M.t1 - M.t0, 1);
   return { w, agents, lanesH, areaTop, areaBot: areaTop + G.areaH, x: t => G.left + (t - M.t0) / span * (w - G.left - G.right), inv: px => M.t0 + Math.min(1, Math.max(0, (px - G.left) / (w - G.left - G.right))) * span, span };
@@ -577,9 +739,23 @@ function drawTimeline() {
   M.steps.forEach((s, i) => {
     const lane = g.agents.indexOf(s.agent); if (lane < 0) return;
     const x0 = g.x(s.t0), x1 = g.x(s.t1 ?? M.t1), y = lane * (G.laneH + G.laneGap), w = Math.max(2, x1 - x0 - 2);
-    parts.push(`<rect class="stepbar" data-step="${i}" x="${x0}" y="${y + 2}" width="${w}" height="${G.laneH - 4}" rx="3"/>`);
-    if (!M.agents.has(s.agent) && w > s.step.length * 6.5 + 10) parts.push(`<text class="steplabel" data-label="${i}" x="${x0 + 6}" y="${y + 15}">${esc(s.step)}</text>`);
+    parts.push(`<rect class="stepbar${s.camp ? (s.bad ? " camp bad" : " camp") : ""}" data-step="${i}" x="${x0}" y="${y + 2}" width="${w}" height="${G.laneH - 4}" rx="3"/>`);
+    const tw = s.step.length * 6.5 + 10, fits = w > tw, after = x0 + w + tw < g.w - G.right;
+    if (!M.agents.has(s.agent) && fits && !s.camp) parts.push(`<text class="steplabel" data-label="${i}" x="${x0 + 6}" y="${y + 15}">${esc(s.step)}</text>`);
+    else if (s.camp) parts.push(`<text class="steplabel out" x="${after ? x0 + w + 6 : x0 - 6}" y="${y + 15}"${after ? "" : ' text-anchor="end"'}>${esc(s.step)}</text>`);
   });
+  if (M.camp && !M.totalGpus) {
+    // LLM calls per minute, stacked by model
+    const c = M.camp, yc = v => (g.areaBot - v / c.peak * G.areaH).toFixed(1), bx = i => g.x(Math.min(M.t1, M.t0 + i * c.B)).toFixed(1); let base = c.bins.map(() => 0);
+    for (const k of c.series) {
+      const top = c.bins.map((b, i) => base[i] + b[k]); let d = `M${bx(0)},${yc(base[0])}`;
+      top.forEach((v, i) => { d += `L${bx(i)},${yc(v)}L${bx(i + 1)},${yc(v)}`; });
+      for (let i = top.length - 1; i >= 0; i--) d += `L${bx(i + 1)},${yc(base[i])}L${bx(i)},${yc(base[i])}`;
+      parts.push(`<path d="${d}Z" fill="var(--${c.color[k]})" stroke="var(--surface)" stroke-width="1"/>`); base = top;
+    }
+    parts.push(`<line class="gridline" style="stroke:var(--axis)" x1="${G.left}" x2="${g.w - G.right}" y1="${g.areaBot}" y2="${g.areaBot}"/>`);
+    parts.push(`<text x="${G.left - 8}" y="${g.areaTop + 9}" text-anchor="end">${Math.round(c.peak)}</text><text x="${G.left - 8}" y="${g.areaBot}" text-anchor="end">0</text><text x="${G.left - 8}" y="${(g.areaTop + g.areaBot) / 2 + 4}" text-anchor="end">LLM calls / min</text>`);
+  } else {
   // stacked step areas, 2px surface gap between layers via stroke
   const ys = v => g.areaBot - v / (M.totalGpus || 1) * G.areaH;
   let base = M.usage.map(() => 0);
@@ -603,6 +779,7 @@ function drawTimeline() {
     parts.push(`<rect class="fault" data-fault="${esc(node)} GPU ${gpu}" x="${x}" y="${g.lanesH + 11}" width="${Math.max(3, g.x(end) - x)}" height="3" rx="1.5"/>`);
   }); }
   parts.push(`<text x="${G.left - 8}" y="${g.lanesH + 12}" text-anchor="end">faults</text>`);
+  }
   parts.push(`<rect class="future" id="future" y="0" height="${g.areaBot}"/><line class="hover" id="hoverline" y1="0" y2="${g.areaBot}" visibility="hidden"/><line class="playhead" id="playhead" y1="0" y2="${g.areaBot + 4}"/>`);
   svg.innerHTML = parts.join("");
 }
@@ -638,7 +815,12 @@ function renderAt() {
   $("s-power").innerHTML = !on ? "–" : on.kw >= 1000 ? `${(on.kw / 1000).toFixed(2)}<small> MW</small>` : `${on.kw.toFixed(1)}<small> kW</small>`;
   $("s-energy").innerHTML = !ol ? "–" : kwh < 1 ? `${Math.round(kwh * 1000)}<small> Wh</small>` : kwh < 100 ? `${kwh.toFixed(2)}<small> kWh</small>` : `${Math.round(kwh)}<small> kWh</small>`;
   $("s-run").textContent = run.length; $("s-queue").textContent = queued; $("s-done").textContent = done;
-  $("tl-legend").innerHTML = (M.observed ? [] : POOLS).map(k => `<span><i style="background:var(--${k})"></i>${k} ${use[k]}</span>`).join("") + (M.observed ? "" : `<span><i style="background:var(--health)"></i>health test ${M.tests.filter(([a, b]) => a <= T && T < b).length}</span><span class="muted">GPUs in use at playhead</span>`) + (M.omni.length ? `<span><i class="line"></i>measured utilization, in GPUs (Omnistat)</span>` : "");
+  const ca = M.camp ? campAt(T) : null;
+  document.body.classList.toggle("camp", !!ca); document.body.classList.toggle("nonodes", !M.nodeNames.length);
+  document.body.classList.toggle("nosubs", !M.camp?.subs.length); document.body.classList.toggle("nocycle", M.camp?.cycle == null);
+  if (ca) campStats(ca);
+  if (ca && !M.totalGpus) { const b = M.camp.bins[Math.min(M.camp.bins.length - 1, Math.floor(el / M.camp.B))]; $("tl-legend").innerHTML = M.camp.series.map(k => `<span><i style="background:var(--${M.camp.color[k]})"></i>${esc(k)} ${Math.round(b[k])}</span>`).join("") + `<span class="muted">LLM calls per minute at playhead</span>` + (M.camp.subs.length ? `<span class="key"><span class="muted">Stage jobs</span><i style="background:var(--text)"></i>running<i style="background:var(--good)"></i>completed<i style="background:var(--critical)"></i>failed</span>` : ""); }
+  else $("tl-legend").innerHTML = (M.observed ? [] : POOLS).map(k => `<span><i style="background:var(--${k})"></i>${k} ${use[k]}</span>`).join("") + (M.observed ? "" : `<span><i style="background:var(--health)"></i>health test ${M.tests.filter(([a, b]) => a <= T && T < b).length}</span><span class="muted">GPUs in use at playhead</span>`) + (M.omni.length ? `<span><i class="line"></i>measured utilization, in GPUs (Omnistat)</span>` : "");
   const atEnd = T >= M.t1 - 1e-6, mode = $("mode");
   mode.className = "pill" + (live && !M.ended ? " live" : "");
   mode.lastElementChild.textContent = live && !M.ended ? "Live" : atEnd && M.ended ? "Complete" : "Replay";
@@ -657,10 +839,11 @@ function renderAt() {
     arow(name, TAG[a.role], cur, cur ? esc(ph ? ph.step : "working") + " · " + mmss(T - (ph || cur).t0) : "idle",
       u && (u.run || u.queued) ? `<b>${u.gpus}</b> GPUs · ${u.run} running${u.queued ? ` · ${u.queued} queued` : ""}` : "", esc(why ? why.text : a.description || ""));
   }
+  if (ca) campAgents(ca, arow);
   M.steps.forEach((s, i) => {
     const on = s.t0 <= T && (s.t1 == null || T < s.t1);
-    document.querySelector(`[data-step="${i}"]`)?.classList.toggle("on", on);
-    document.querySelector(`[data-label="${i}"]`)?.classList.toggle("on", on);
+    const past = s.camp && s.t1 != null && s.t1 <= T;
+    for (const el of [document.querySelector(`[data-step="${i}"]`), document.querySelector(`[data-label="${i}"]`)]) { el?.classList.toggle("on", on); el?.classList.toggle("past", past); }
   });
 
   // cluster
@@ -699,6 +882,7 @@ function renderAt() {
     const tot = pl.nodes.length * pl.devices.length;
     el.innerHTML = `<span class="pbar" style="--c:var(--${p})"><u style="width:${use[p] / tot * 100}%"></u><s style="width:${poolOut[p] / tot * 100}%"></s></span><span><b style="min-width:0;font-size:12px">${use[p].toLocaleString()}</b> of ${tot.toLocaleString()} GPUs busy · ${pl.nodes.length} node${pl.nodes.length > 1 ? "s" : ""}${poolOut[p] ? ` · <span style="color:var(--critical)">${poolOut[p]} out</span>` : ""}${waiting[p] ? ` · ${waiting[p]} queued` : ""}${blockedAt(p) ? ` · <b style="color:var(--critical);min-width:0">blocked</b>` : ""}</span>`;
   }
+  if (ca && !M.nodeNames.length) campGrid(ca);
   const beat = [...M.hb].reverse().find(h => h.t <= T), os = omniAt(T), ost = [...M.ostat].reverse().find(s => s.t <= T);
   const omni = !M.telemetry ? "" : M.telemetry.source !== "omnistat" ? esc(M.telemetry.reason || "not enabled")
     : "User-mode collection" + (ost ? ` · ${cnt(ost.d.gpu_nodes)}/${ost.d.expected} nodes reporting` : "") + (os ? ` · ${os.used.toFixed(1)} of ${os.n} GPUs busy${under ? ` · ${under} allocated but under ${UNDER_PCT}%` : ""}` : beat && beat.gpu != null ? ` · mean GPU util ${Math.round(beat.gpu)}%` : "");
@@ -748,6 +932,7 @@ function agentsAt(t) {
 }
 let stageKey = null;
 function renderCampaign() {
+  if (M.camp) return campCampaign();
   const ags = agentsAt(T), by = {}, ty = {}, o = overviewAt(T);
   ags.forEach(a => { by[a.state] = (by[a.state] || 0) + 1; ty[a.type] = (ty[a.type] || 0) + 1; });
   $("tiles").innerHTML = `<div class="tile"><b>${ags.length}</b><span>agents</span></div>` +
@@ -979,6 +1164,8 @@ function drawGrid() {
   const cell = (n, i) => { const p = M.cellPool.get(n + "/" + i); return `<div class="gpu" data-cell="${esc(n)}/${i}"${p ? ` data-pool="${p}" style="--c:var(--${p})"` : ""}></div>`; };
   const cells = n => Array.from({ length: M.nodes.get(n).gpus }, (_, i) => cell(n, i)).join(""), grid = $("grid");
   grid.classList.toggle("dense", dense()); $("grid-legend").classList.toggle("dense-legend", dense());
+  grid.classList.toggle("camp", !!M.camp && !M.nodeNames.length);
+  if (M.camp && !M.nodeNames.length) { $("grid-title").textContent = "LLM use and Slurm jobs"; $("grid-legend").innerHTML = ""; gridEls = new Map(); campHtml = {}; return; }
   if (!M.nodeNames.length) { grid.innerHTML = `<p class="nogrid">No scheduler reports to this campaign, so GPU placement is not shown.<br>Agent steps and phases are on the timeline below.</p>`; return; }
   if (!dense()) grid.innerHTML = M.nodeNames.map(n => `<div class="node" data-node="${esc(n)}"><div class="nm"><b>${esc(n)}</b><em>${POOLS.filter(p => M.pools[p]?.nodes.includes(n)).join(" · ")}</em><span></span></div><div class="gpus">${cells(n)}</div></div>`).join("");
   else {
@@ -996,16 +1183,20 @@ function drawGrid() {
 }
 
 // ---------- data loading
+// Served as plain files (no monitor API), the page reads data/campaigns.json and data/<campaign>.json once.
+let staticData = false, listed = false;
+const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
 async function poll() {
   try {
-    if (!campaign) {
-      const list = await (await fetch("/api/campaigns")).json();
-      $("pick").innerHTML = list.map(c => `<option>${esc(c.name)}</option>`).join("");
-      if (list.length) campaign = list[0].name;
+    if (!listed) {
+      const list = await getJSON("api/campaigns").catch(() => { staticData = true; return getJSON("data/campaigns.json"); });
+      listed = true; $("pick").innerHTML = list.map(c => `<option>${esc(c.name)}</option>`).join("");
+      if (!campaign && list.length) campaign = list[0].name;
     }
+    if (campaign && staticData) { events = await getJSON(`data/${encodeURIComponent(campaign)}.json`); if (events.length) refresh(); return; }
     if (campaign) {
       let got = 0, n;
-      do { const batch = await (await fetch(`/api/events?campaign=${encodeURIComponent(campaign)}&after=${events.length}`)).json(); n = batch.length; events.push(...batch); got += n; } while (n >= 5000);
+      do { const batch = await (await fetch(`api/events?campaign=${encodeURIComponent(campaign)}&after=${events.length}`)).json(); n = batch.length; events.push(...batch); got += n; } while (n >= 5000);
       if (got) refresh();
     }
   } catch (e) { console.warn(e); }
@@ -1015,7 +1206,7 @@ async function poll() {
 let jobList = [], jobShown = null;
 function jobEvents() {
   const seen = new Map();
-  for (const e of events) if (e.job && e.job !== "local" && e.kind !== "studio.overview") { const j = seen.get(e.job) || { id: e.job, t0: e.ts, stage: null }; j.t0 = Math.min(j.t0, e.ts); j.stage = e.stage || j.stage; seen.set(e.job, j); }
+  for (const e of events) if (e.job && e.job !== "local" && e.kind !== "studio.overview" && !e.kind.startsWith(CA)) { const j = seen.get(e.job) || { id: e.job, t0: e.ts, stage: null }; j.t0 = Math.min(j.t0, e.ts); j.stage = e.stage || j.stage; seen.set(e.job, j); }
   jobList = [...seen.values()].sort((a, b) => a.t0 - b.t0);
   const pick = $("jobpick"); pick.hidden = jobList.length < 2;
   jobShown = jobList.length < 2 || jobSel === "all" ? null : jobList.some(j => j.id === jobSel) ? jobSel : jobList[jobList.length - 1].id;
@@ -1024,22 +1215,24 @@ function jobEvents() {
     if (pick.dataset.html !== html) { pick.innerHTML = html; pick.dataset.html = html; }
     pick.value = jobShown || "all";
   }
-  return jobShown ? events.filter(e => e.job === jobShown || !e.job || e.kind === "studio.overview") : events;
+  return jobShown ? events.filter(e => e.job === jobShown || !e.job || e.kind === "studio.overview" || e.kind.startsWith(CA)) : events;
 }
 function refresh() {
   const first = !M, shape = M && M.nodeNames.length + "/" + M.cellPool.size + "/" + (M.gh.size > 0) + "/" + (M.omni.length > 0);
-  M = build(jobEvents()); curPlan = null;
+  M = build(jobEvents()); curPlan = null; if (staticData) M.ended = true; setSpeeds();
+  G.left = M.camp ? 126 : 76;
   document.body.classList.remove("empty");
   $("name").textContent = campaign;
   $("sub").textContent = `${M.stage && (jobShown || jobList.length < 2) ? "Stage " + M.stage + " · " : ""}${jobList.length > 1 ? "" : "Slurm job " + [...M.jobs].filter(Boolean).filter((j, _, all) => j !== "local" || all.length === 1).join(", ")}`;
   $("sub2").textContent = ` · ${M.nodeNames.length} nodes · ${M.totalGpus} GPUs`;
+  if (M.camp && !M.nodeNames.length) { $("sub").textContent = `${M.camp.branches.size} hypothesis branches · ${M.camp.stages.length} stages · ${new Set(M.camp.subs.flatMap(s => s.jobs)).size} Slurm jobs`; $("sub2").textContent = ""; }
   if (!$("pick").options.length) $("pick").innerHTML = `<option>${esc(campaign)}</option>`;
   $("pick").value = campaign;
   if (first || shape !== M.nodeNames.length + "/" + M.cellPool.size + "/" + (M.gh.size > 0) + "/" + (M.omni.length > 0)) drawGrid();
   if (live || first) T = M.t1;
-  $("stage-legend").innerHTML = STATE_ORDER.map(s => `<span>${badge(s)}${LABEL[s]}</span>`).join("");
+  $("stage-legend").innerHTML = STATE_ORDER.filter(s => !M.camp || s !== "unknown").map(s => `<span>${badge(s)}${LABEL[s]}</span>`).join("");
   drawTimeline(); feedCut = -1;
-  if (!viewChosen) setView(M.overviews.length ? "campaign" : "job"); else if (first) setView(view);
+  if (!viewChosen) setView(M.overviews.length || M.camp?.cells.size ? "campaign" : "job"); else if (first) setView(view);
   renderAt();
 }
 
@@ -1063,8 +1256,13 @@ $("b-start").onclick = () => { if (M) { playing = false; seek(M.t0); } };
 $("b-prev").onclick = () => M && stepKey(-1);
 $("b-next").onclick = () => M && stepKey(1);
 $("b-live").onclick = () => { if (M) { playing = false; seek(M.t1, true); } };
-document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => { speed = +b.dataset.sp; document.querySelectorAll("[data-sp]").forEach(x => x.classList.toggle("on", x === b)); });
-document.querySelector('[data-sp="4"]').classList.add("on");
+// Three playback speeds, the fastest replaying the whole run in about a minute.
+function setSpeeds() {
+  const all = [1, 4, 16, 60, 240, 1000], span = M.t1 - M.t0, i = all.findIndex(s => span / s <= 60), top = i < 0 ? all.length - 1 : Math.max(2, i), set = all.slice(top - 2, top + 1);
+  if (!set.includes(speed)) speed = set[1];
+  $("speeds").innerHTML = `<span class="muted">Speed</span>` + set.map(s => `<button data-sp="${s}"${s === speed ? ' class="on"' : ""} title="Whole run in about ${mmss(span / s)}">${s}×</button>`).join("");
+}
+$("speeds").onclick = e => { const b = e.target.closest("[data-sp]"); if (b && M) { speed = +b.dataset.sp; setSpeeds(); } };
 document.addEventListener("click", e => e.target.closest("button")?.blur());
 document.addEventListener("keydown", e => {
   if (!M || e.target.tagName === "SELECT") return;
@@ -1090,6 +1288,7 @@ tl.addEventListener("pointermove", e => {
   const u = [...M.usage].reverse().find(u => u.t <= t) || M.usage[0];
   tip(e, s ? `<b>${esc(s.agent)}</b> · ${esc(s.step)}<br>${mmss(s.t0 - M.t0)} → ${s.t1 ? mmss(s.t1 - M.t0) : "running"} (${Math.round((s.t1 ?? M.t1) - s.t0)}s)`
         : f ? `<b>${esc(f)}</b> unhealthy`
+        : M.camp && !M.totalGpus ? `<b>${mmss(t - M.t0)}</b><br>${(b => M.camp.series.map(k => `${esc(k)} ${Math.round(b[k])}`).join(" · "))(M.camp.bins[Math.min(M.camp.bins.length - 1, Math.floor((t - M.t0) / M.camp.B))])} LLM calls / min`
         : `<b>${mmss(t - M.t0)}</b><br>${SERIES.filter(k => k !== "health" || u[k]).map(k => `${k === "health" ? "health test" : k} ${u[k]}`).join(" · ")} GPUs`);
 });
 tl.addEventListener("pointerleave", () => { $("hoverline")?.setAttribute("visibility", "hidden"); tip(); });
