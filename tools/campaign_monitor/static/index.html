@@ -150,7 +150,9 @@ body.observed #hview { grid-template-columns: minmax(0, 1fr) 430px; }
 #tl .steplabel { fill: var(--text); pointer-events: none; }
 #tl .steplabel.on { fill: var(--surface); }
 #tl .stepbar.camp.past { fill: var(--good); }
-#tl .stepbar.camp.bad.past { fill: var(--critical); }
+#tl .stepbad { fill: none; pointer-events: none; } #tl .stepbad.past { fill: var(--critical); }
+#tl .stepq { fill: url(#qhatch); pointer-events: none; } #tl .qbg { fill: var(--wash); } #tl .qln { stroke: var(--text2); stroke-width: 2; }
+.legend i.queued { background: repeating-linear-gradient(135deg, var(--text2) 0 2px, var(--wash) 2px 5px); }
 #tl .steplabel.out { fill: var(--text2); }
 #tl .future { fill: var(--surface); opacity: .62; pointer-events: none; }
 #tl .playhead { stroke: var(--text); stroke-width: 1.5; pointer-events: none; }
@@ -636,8 +638,11 @@ function campFinish(m) {
   c.lanes = Object.keys(by);
   for (const [stage, list] of Object.entries(by)) for (let i = 0, j; i < list.length; i = j) {
     for (j = i + 1; j < list.length && list[j].t - list[j - 1].t < 120; j++);
-    const grp = list.slice(i, j), ids = new Set(grp.flatMap(s => s.jobs)), recs = c.recs.filter(r => r.stage === stage && r.t >= grp[0].t && r.jobs.some(x => ids.has(x))), ends = recs.map(r => r.t);
-    m.steps.push({ agent: stage, step: `${grp.length} branch${grp.length > 1 ? "es" : ""} · ${ids.size} Slurm job${ids.size > 1 ? "s" : ""}`, t0: grp[0].t, t1: ends.length >= grp.length ? Math.max(...ends) : null, camp: true, bad: recs.some(r => r.end !== "completed") });
+    const grp = list.slice(i, j), ids = new Set(grp.flatMap(s => s.jobs)), recs = c.recs.filter(r => r.stage === stage && r.t >= grp[0].t && r.jobs.some(x => ids.has(x)));
+    // each branch's run window: submission plus queue wait, then its run time, never past the job record
+    const run = recs.map(r => { const a = Math.min(r.t, (grp.find(s => s.branch === r.branch) || grp[0]).t + r.wait * 3600); return [a, Math.min(r.t, a + r.run * 3600), r.end === "completed", r.t]; }), timed = recs.some(r => r.run);
+    m.steps.push({ agent: stage, step: `${grp.length} branch${grp.length > 1 ? "es" : ""} · ${ids.size} Slurm job${ids.size > 1 ? "s" : ""}`, q0: grp[0].t, t0: run.length ? Math.min(...run.map(x => x[0])) : grp[0].t,
+      t1: run.length >= grp.length ? Math.max(...run.map(x => x[timed ? 1 : 3])) : null, camp: true, ok: run.length ? run.filter(x => x[2]).length / run.length : 1 });
   }
 }
 const cellAt = (list, t) => { let s = null; for (const x of list) { if (x.t > t) break; s = x; } return s; };
@@ -661,6 +666,13 @@ function campAt(t) {
   const fly = new Set(), flyRoles = new Set();
   for (let i = lo; i < c.calls.length && c.calls[i].t - c.maxSec <= t; i++) { const k = c.calls[i]; if (k.t - k.sec <= t) { fly.add(k.agent); flyRoles.add(k.role); } }
   return { ...campCache, fly, flyRoles, subs: c.subs.filter(s => s.t <= t), recs: c.recs.filter(r => r.t <= t) };
+}
+// Key for the stage blocks, listing only the states drawn at the playhead.
+function campKey() {
+  const st = M.steps.filter(s => s.camp && s.q0 <= T), past = st.filter(s => s.t1 != null && s.t1 <= T), sw = (c, t) => `<i ${c}></i>${t}`;
+  const items = [st.some(s => T < s.t0 && s.t0 - s.q0 > (M.t1 - M.t0) / 400) && sw('class="queued"', "queued"), st.some(s => s.t0 <= T && (s.t1 == null || T < s.t1)) && sw('style="background:var(--text)"', "running"),
+    past.some(s => s.ok > 0) && sw('style="background:var(--good)"', "completed"), past.some(s => s.ok < 1) && sw('style="background:var(--critical)"', "failed")].filter(Boolean);
+  return items.length ? `<span class="key"><span class="muted">Stage jobs</span>${items.join("")}</span>` : "";
 }
 function campStats(ca) {
   const c = M.camp, used = ca.recs.reduce((a, r) => a + r.used, 0);
@@ -739,11 +751,15 @@ function drawTimeline() {
   M.steps.forEach((s, i) => {
     const lane = g.agents.indexOf(s.agent); if (lane < 0) return;
     const x0 = g.x(s.t0), x1 = g.x(s.t1 ?? M.t1), y = lane * (G.laneH + G.laneGap), w = Math.max(2, x1 - x0 - 2);
-    parts.push(`<rect class="stepbar${s.camp ? (s.bad ? " camp bad" : " camp") : ""}" data-step="${i}" x="${x0}" y="${y + 2}" width="${w}" height="${G.laneH - 4}" rx="3"/>`);
+    const xq = s.camp ? g.x(s.q0) : x0, H = G.laneH - 4, hb = s.camp && s.ok < 1 ? Math.max(3, H * (1 - s.ok)) : 0;
+    if (x0 - xq >= 3) parts.push(`<rect class="stepq" x="${xq}" y="${y + 2}" width="${x0 - xq - 1}" height="${H}" rx="3"/>`);
+    parts.push(`<rect class="stepbar${s.camp ? " camp" : ""}" data-step="${i}" x="${x0}" y="${y + 2}" width="${w}" height="${H}" rx="3"/>`);
+    if (hb) parts.push(`<rect class="stepbad" data-bad="${i}" x="${x0}" y="${y + 2 + H - hb}" width="${w}" height="${hb}" rx="3"/>`);
     const tw = s.step.length * 6.5 + 10, fits = w > tw, after = x0 + w + tw < g.w - G.right;
     if (!M.agents.has(s.agent) && fits && !s.camp) parts.push(`<text class="steplabel" data-label="${i}" x="${x0 + 6}" y="${y + 15}">${esc(s.step)}</text>`);
-    else if (s.camp) parts.push(`<text class="steplabel out" x="${after ? x0 + w + 6 : x0 - 6}" y="${y + 15}"${after ? "" : ' text-anchor="end"'}>${esc(s.step)}</text>`);
+    else if (s.camp) parts.push(`<text class="steplabel out" x="${after ? x0 + w + 6 : xq - 6}" y="${y + 15}"${after ? "" : ' text-anchor="end"'}>${esc(s.step)}</text>`);
   });
+  if (M.camp) parts.unshift(`<defs><pattern id="qhatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="qbg" width="5" height="5"/><line class="qln" x1="1" y1="0" x2="1" y2="5"/></pattern></defs>`);
   if (M.camp && !M.totalGpus) {
     // LLM calls per minute, stacked by model
     const c = M.camp, yc = v => (g.areaBot - v / c.peak * G.areaH).toFixed(1), bx = i => g.x(Math.min(M.t1, M.t0 + i * c.B)).toFixed(1); let base = c.bins.map(() => 0);
@@ -819,7 +835,7 @@ function renderAt() {
   document.body.classList.toggle("camp", !!ca); document.body.classList.toggle("nonodes", !M.nodeNames.length);
   document.body.classList.toggle("nosubs", !M.camp?.subs.length); document.body.classList.toggle("nocycle", M.camp?.cycle == null);
   if (ca) campStats(ca);
-  if (ca && !M.totalGpus) { const b = M.camp.bins[Math.min(M.camp.bins.length - 1, Math.floor(el / M.camp.B))]; $("tl-legend").innerHTML = M.camp.series.map(k => `<span><i style="background:var(--${M.camp.color[k]})"></i>${esc(k)} ${Math.round(b[k])}</span>`).join("") + `<span class="muted">LLM calls per minute at playhead</span>` + (M.camp.subs.length ? `<span class="key"><span class="muted">Stage jobs</span><i style="background:var(--text)"></i>running<i style="background:var(--good)"></i>completed<i style="background:var(--critical)"></i>failed</span>` : ""); }
+  if (ca && !M.totalGpus) { const b = M.camp.bins[Math.min(M.camp.bins.length - 1, Math.floor(el / M.camp.B))]; $("tl-legend").innerHTML = M.camp.series.map(k => `<span><i style="background:var(--${M.camp.color[k]})"></i>${esc(k)} ${Math.round(b[k])}</span>`).join("") + `<span class="muted">LLM calls per minute at playhead</span>` + campKey(); }
   else $("tl-legend").innerHTML = (M.observed ? [] : POOLS).map(k => `<span><i style="background:var(--${k})"></i>${k} ${use[k]}</span>`).join("") + (M.observed ? "" : `<span><i style="background:var(--health)"></i>health test ${M.tests.filter(([a, b]) => a <= T && T < b).length}</span><span class="muted">GPUs in use at playhead</span>`) + (M.omni.length ? `<span><i class="line"></i>measured utilization, in GPUs (Omnistat)</span>` : "");
   const atEnd = T >= M.t1 - 1e-6, mode = $("mode");
   mode.className = "pill" + (live && !M.ended ? " live" : "");
@@ -843,7 +859,7 @@ function renderAt() {
   M.steps.forEach((s, i) => {
     const on = s.t0 <= T && (s.t1 == null || T < s.t1);
     const past = s.camp && s.t1 != null && s.t1 <= T;
-    for (const el of [document.querySelector(`[data-step="${i}"]`), document.querySelector(`[data-label="${i}"]`)]) { el?.classList.toggle("on", on); el?.classList.toggle("past", past); }
+    for (const el of [document.querySelector(`[data-step="${i}"]`), document.querySelector(`[data-label="${i}"]`), document.querySelector(`[data-bad="${i}"]`)]) { el?.classList.toggle("on", on); el?.classList.toggle("past", past); }
   });
 
   // cluster
