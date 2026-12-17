@@ -340,7 +340,7 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 </div>
 
 <div id="hview">
-  <section class="card"><div class="head"><h2>GPU health benchmarks</h2><div class="legend"><span><i style="background:var(--accent);border-radius:50%"></i>selected</span><span><i style="background:var(--critical);border-radius:50%"></i>failed</span></div></div><div id="bench" class="scroll"></div></section>
+  <section class="card" id="benchcard"><div class="head"><h2>GPU health benchmarks</h2><div class="legend"><span><i style="background:var(--accent);border-radius:50%"></i>selected</span><span><i style="background:var(--critical);border-radius:50%"></i>failed</span></div></div><div id="bench" class="scroll"></div></section>
   <div class="hcol">
     <section class="card"><div class="head"><h2>GPU map</h2><div class="seg" id="hm-tabs"></div></div><div id="hmap"></div><div class="legend" id="hm-legend"></div></section>
     <section class="card grow"><div class="head"><h2>GPU use by label</h2><div class="seg" id="dim-tabs"></div><div class="legend" id="acct-src"></div></div><div id="acct" class="scroll"></div></section>
@@ -1062,6 +1062,7 @@ function attention(keys, gs, o) {
 }
 function drawBench(keys, gs) {
   const w = $("bench").clientWidth, L = 8, R = w - 8, mark = k => (k === selKey ? " sel" : "") + (k === hoverKey ? " hl" : "");
+  $("benchcard").hidden = !M.gh.size;
   $("bench").innerHTML = !M.gh.size ? `<div class="muted">No GPU health agents in this campaign.</div>` : M.benchLabels.map(label => {
     const title = bname(label), unit = bunit(label), flagged = true;
     const pts = keys.map(k => ({ k, v: hvals(gs.get(k).last?.metrics)[label], ok: gs.get(k).ok })).filter(p => p.v != null).sort((a, b) => a.v - b.v);
