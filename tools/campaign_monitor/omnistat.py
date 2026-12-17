@@ -18,6 +18,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from campaign_monitor.run_dir import TelemetryDirs
+
 from campaign_monitor.run_dir import epoch
 
 METRICS = {"util": "rocm_utilization_percentage", "power": "rocm_average_socket_power_watts", "mem": "rocm_vram_used_percentage", "temp": "rocm_temperature_celsius"}
@@ -48,7 +50,7 @@ def serve_copy(db, binary, work=None, wait=30.0):
     tmp = Path(tempfile.mkdtemp(prefix="omnistat-import-", dir=work))
     proc = None
     try:
-        shutil.copytree(db, tmp / "db", ignore=shutil.ignore_patterns("flock.lock"))
+        shutil.copytree(db, tmp / "db", ignore=shutil.ignore_patterns("flock.lock", "cache"))
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -91,7 +93,7 @@ class OmnistatSampler(threading.Thread):
 
     def __init__(self, run_dir, campaign, store, period=10.0, window=900.0):
         super().__init__(daemon=True)
-        self.root, self.campaign, self.store, self.period, self.window = Path(run_dir) / "telemetry", campaign, store, period, window
+        self.dirs, self.campaign, self.store, self.period, self.window = TelemetryDirs(run_dir), campaign, store, period, window
         self.state_file = store.root / campaign / "omnistat-offsets.json"
         self.last = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
         self.warned = set()
@@ -99,7 +101,7 @@ class OmnistatSampler(threading.Thread):
     def jobs(self, ended=False):
         """Omnistat `start` events of the jobs with no `end` yet; with `ended`, (start, end timestamp, job dir) of the finished ones."""
         out = []
-        for path in sorted(self.root.glob("[0-9]*/events.jsonl")):
+        for path in self.dirs.glob("[0-9]*/events.jsonl"):
             start = end = None
             for line in path.read_text(errors="replace").splitlines():
                 try:

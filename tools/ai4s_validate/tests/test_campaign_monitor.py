@@ -333,6 +333,22 @@ HTTPServer((host, int(port)), H).serve_forever()
         self.assertFalse(served.exists())
         self.assertEqual(OmnistatSampler(run, "c1", store).import_finished(), 0)
 
+    def test_a_branch_run_dir_is_found_and_its_unreadable_database_cache_is_left_out(self) -> None:
+        store, run = Store(self.tmp / "root"), self.job_dir(1, ended=True)
+        branch = self.tmp / "campaign" / "hypotheses" / "cycle-001" / "H01" / "run"
+        branch.parent.mkdir(parents=True)
+        run.rename(branch)
+        job = branch / "telemetry" / "900002"
+        locked = job / "omnistat-db" / "cache" / "rollupResult"
+        locked.mkdir(parents=True)
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o700)
+        (job / "omnistat-db" / "data").write_text("saved")
+        (job / "omnistat.config").write_text(f"[omnistat.usermode]\nvictoria_binary = {self.fake_binary()}\n")
+        self.assertEqual(OmnistatSampler(self.tmp / "campaign", "c1", store).import_finished(), 30)
+        TelemetryImporter(self.tmp / "campaign", "c1", store).poll()
+        self.assertEqual({e["kind"] for e in store.after("c1", 0)}, {"omnistat.sample", "job.start", "job.end"})
+
     def test_a_finished_job_without_a_database_server_is_skipped(self) -> None:
         store, run = Store(self.tmp / "root"), self.job_dir(1, ended=True)
         (run / "telemetry" / "900002" / "omnistat-db").mkdir()

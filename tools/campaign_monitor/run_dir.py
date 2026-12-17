@@ -144,12 +144,38 @@ class AgentsWriter:
                 fh.write("\n".join(lines) + "\n")
 
 
+class TelemetryDirs:
+    """The `telemetry` dirs of a run dir and of the run dirs nested in it (one per hypothesis branch), looked up again every `rescan` seconds."""
+
+    def __init__(self, run_dir, depth=5, rescan=60.0):
+        self.run_dir, self.depth, self.rescan, self.at, self.found = Path(run_dir), depth, rescan, None, []
+
+    def scan(self):
+        found, level = [], [self.run_dir]
+        for _ in range(self.depth):
+            below = []
+            for d in level:
+                try:
+                    subs = sorted(Path(e.path) for e in os.scandir(d) if e.is_dir(follow_symlinks=False) and not e.name.startswith("."))
+                except OSError:
+                    continue
+                found += [s for s in subs if s.name == "telemetry"]
+                below += [s for s in subs if s.name != "telemetry"]
+            level = below
+        return found
+
+    def glob(self, pattern):
+        if self.at is None or time.time() - self.at >= self.rescan:
+            self.found, self.at = self.scan(), time.time()
+        return sorted(p for d in self.found for p in d.glob(pattern))
+
+
 class TelemetryImporter(threading.Thread):
-    """Follows <run_dir>/telemetry/<jobid>/{events,heartbeat}.jsonl and replays new lines as monitor events."""
+    """Follows telemetry/<jobid>/{events,heartbeat}.jsonl of the run dir and of run dirs nested in it, and replays new lines as monitor events."""
 
     def __init__(self, run_dir, campaign, store, period=2.0):
         super().__init__(daemon=True)
-        self.root, self.campaign, self.store, self.period = Path(run_dir) / "telemetry", campaign, store, period
+        self.dirs, self.campaign, self.store, self.period = TelemetryDirs(run_dir), campaign, store, period
         self.state_file = store.root / campaign / "telemetry-offsets.json"
         self.offsets = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
 
@@ -168,7 +194,7 @@ class TelemetryImporter(threading.Thread):
 
     def poll(self):
         batch = []
-        for path in sorted(self.root.glob("[0-9]*/*.jsonl")):
+        for path in self.dirs.glob("[0-9]*/*.jsonl"):
             if path.name not in ("events.jsonl", "heartbeat.jsonl"):
                 continue
             key = f"{path.parent.name}/{path.name}"

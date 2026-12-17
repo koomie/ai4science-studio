@@ -41,6 +41,8 @@ class CampaignAgentsImporter(threading.Thread):
             path = self.root / name
             if not path.is_file():
                 continue
+            if self.offsets.get(name, 0) > path.stat().st_size:
+                self.offsets[name] = 0  # the file was rewritten shorter: read it again from the start
             with open(path, "rb") as fh:
                 fh.seek(self.offsets.get(name, 0))
                 chunk = fh.read()
