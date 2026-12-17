@@ -214,6 +214,8 @@ body:not(.view-campaign) #cview, body.view-campaign main { display: none; }
 body.empty #empty { display: grid; }
 #hview { display: grid; grid-template-columns: 420px minmax(0, 1fr) 430px; gap: 12px; min-height: 0; }
 body:not(.view-hardware) #hview, body.view-hardware main { display: none; }
+#mview { min-height: 0; min-width: 0; overflow: hidden; }
+body:not(.view-materials) #mview, body.view-materials main, body.empty #mview { display: none; }
 #hview > .card, .hcol > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .hcol { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
 .hcol > .card.grow { flex: 1 0 auto; } .hcol > .card:first-child { flex: 0 1 auto; min-height: 180px; } #hmap { overflow-y: auto; min-height: 0; }
@@ -279,7 +281,7 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
 .nm2 .hc { height: 14px; border-radius: 2px; }
 .nm2 .hc.na { background: var(--wash); box-shadow: none; }
 .drill { margin-top: 10px; min-height: 52px; }
-body:not(.camp) .campstat, body:not(.camp) #smx, body.camp #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
+body:not(.camp) .campstat, body:not(.camp) #smx, body.camp #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
 body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 @media (max-width: 1500px) { body.campview .stat.jobonly { display: none; } }
 .stat span { white-space: nowrap; }
@@ -304,7 +306,7 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 <header>
   <a class="home" id="home" href="./" title="All campaigns" aria-label="All campaigns" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></a>
   <div class="title"><b id="name">Campaign</b><span class="muted"><span id="sub"></span><select id="jobpick" title="Slurm job" hidden style="margin:0 2px;padding:0 4px;font-size:12px"></select><span id="sub2"></span></span></div>
-  <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware">Hardware</button></div>
+  <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware">Hardware</button><button data-view="materials" id="mtab" hidden>Materials</button></div>
   <span class="pill" id="mode"><i></i><span></span></span>
   <div class="stat"><span>Elapsed</span><b id="s-elapsed">–</b></div>
   <div class="stat cycle"><span>Cycle</span><b id="s-round">–</b></div>
@@ -348,6 +350,8 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
   </div>
   <section class="card"><h2>Selected GPU</h2><div id="dtitle"></div><svg id="dsvg"></svg><div id="hist" class="scroll hist"></div></section>
 </div>
+
+<div id="mview"></div>
 
 <section class="card" id="timeline">
   <div class="head"><h2>Campaign timeline</h2><div class="legend" id="tl-legend"></div></div>
@@ -939,6 +943,7 @@ function renderAt() {
   let cut = 0; while (cut < M.feed.length && M.feed[cut].t <= T) cut++;
   if (view === "campaign") renderCampaign();
   if (view === "hardware") renderHardware();
+  if (view === "materials" && materials) MaterialsTab.setTime(T);
   if (cut !== feedCut) {
     feedCut = cut;
     $("feed").innerHTML = M.feed.slice(Math.max(0, cut - 80), cut).reverse().map(f =>
@@ -1022,7 +1027,7 @@ function drawStages(o) {
 }
 let view = new URLSearchParams(location.search).get("view"), viewChosen = !!view;
 function setView(v) {
-  view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware");
+  view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware"); document.body.classList.toggle("view-materials", v === "materials");
   document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === v));
   if (M) { stageKey = null; renderAt(); }
 }
@@ -1236,6 +1241,16 @@ function unpack(list) {
   }
   return out.sort((a, b) => a.ts - b.ts);
 }
+// Optional Materials page: data/<campaign>-materials.json and materials-tab.js next to the page.
+let materials = null;
+async function loadMaterials() {
+  try {
+    const data = await getJSON(`data/${encodeURIComponent(campaign)}-materials.json`);
+    await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "materials-tab.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+    MaterialsTab.mount($("mview"), data); materials = data; $("mtab").hidden = false;
+    if (view === "materials") setView(view);
+  } catch (e) { if (view === "materials") setView("job"); }
+}
 async function poll() {
   try {
     if (!listed) {
@@ -1244,7 +1259,7 @@ async function poll() {
       listed = true; $("pick").innerHTML = list.map(c => `<option>${esc(c.name)}</option>`).join("");
       if (!campaign && list.length) campaign = list[0].name;
     }
-    if (campaign && staticData) { events = unpack(await getJSON(`data/${encodeURIComponent(campaign)}.json`)); if (events.length) refresh(); return; }
+    if (campaign && staticData) { events = unpack(await getJSON(`data/${encodeURIComponent(campaign)}.json`)); if (events.length) { refresh(); loadMaterials(); } return; }
     if (campaign) {
       let got = 0, n;
       do { const batch = await (await fetch(`api/events?campaign=${encodeURIComponent(campaign)}&after=${events.length}`)).json(); n = batch.length; events.push(...batch); got += n; } while (n >= 5000);
