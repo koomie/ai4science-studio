@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -288,6 +289,55 @@ class OmnistatTests(Tmp):
         self.assertEqual(OmnistatSampler(self.job_dir(self.vm(), ended=True), "c1", store).poll(now=self.T0 + 120), 0)
         shutil.rmtree(self.tmp / "run")
         self.assertEqual(OmnistatSampler(self.job_dir(1), "c1", store).poll(now=self.T0 + 120), 0)
+
+    def fake_binary(self) -> Path:
+        """Stands in for victoria-metrics: serves /health and the FakeVM range reply on -httpListenAddr, and records its -storageDataPath."""
+        exe = self.tmp / "fake-victoria"
+        exe.write_text(f"""#!{sys.executable}
+import json, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlparse
+flags = dict(a.lstrip("-").split("=", 1) for a in sys.argv[1:])
+open({str(self.tmp / "served")!r}, "a").write(flags["storageDataPath"] + "\\n")
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        q = parse_qs(urlparse(self.path).query)
+        body = b"OK"
+        if "start" in q:
+            start, end, step = (float(q[k][0]) for k in ("start", "end", "step"))
+            times = [start + i * step for i in range(int((end - start) // step) + 1)]
+            body = json.dumps({{"data": {{"result": [{{"metric": {{"instance": "lux101", "card": "0"}}, "values": [[t, "70"] for t in times]}}]}}}}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    def log_message(self, *a): pass
+host, port = flags["httpListenAddr"].split(":")
+HTTPServer((host, int(port)), H).serve_forever()
+""")
+        exe.chmod(0o755)
+        return exe
+
+    def test_a_finished_job_is_read_once_from_a_copy_of_its_database(self) -> None:
+        store, run = Store(self.tmp / "root"), self.job_dir(1, ended=True)
+        db = run / "telemetry" / "900002" / "omnistat-db"
+        db.mkdir()
+        (db / "data").write_text("saved")
+        (run / "telemetry" / "900002" / "omnistat.config").write_text(f"[omnistat.usermode]\nvictoria_binary = {self.fake_binary()}\n")
+        sampler = OmnistatSampler(run, "c1", store)
+        sampler.last["900002"] = self.T0 + 100  # the last sample stored while the job ran
+        self.assertEqual(sampler.import_finished(), 19)  # 10:01:57 to 10:05:00 in 10 s steps
+        events = store.after("c1", 0)
+        self.assertEqual(events[0]["ts"], self.T0 + 110)
+        self.assertEqual(events[0]["data"]["gpus"], {"lux101/0": {"util": 70.0, "power": 70.0, "mem": 70.0, "temp": 70.0}})
+        self.assertEqual(sorted(p.name for p in db.iterdir()), ["data"])
+        served = Path((self.tmp / "served").read_text().strip())
+        self.assertNotEqual(served, db)
+        self.assertFalse(served.exists())
+        self.assertEqual(OmnistatSampler(run, "c1", store).import_finished(), 0)
+
+    def test_a_finished_job_without_a_database_server_is_skipped(self) -> None:
+        store, run = Store(self.tmp / "root"), self.job_dir(1, ended=True)
+        (run / "telemetry" / "900002" / "omnistat-db").mkdir()
+        self.assertEqual(OmnistatSampler(run, "c1", store).import_finished(), 0)
+        self.assertEqual(store.after("c1", 0), [])
 
     def test_verify_event_becomes_an_omnistat_status(self) -> None:
         importer = TelemetryImporter(self.tmp / "run", "c1", Store(self.tmp / "root"))

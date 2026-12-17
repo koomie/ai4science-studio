@@ -1,8 +1,16 @@
-"""Read per-GPU samples from a running job's user-mode Omnistat database and store them as `omnistat.sample` events."""
+"""Read per-GPU samples from a job's user-mode Omnistat database and store them as `omnistat.sample` events.
+
+A running job is queried over the network; a finished job is read from a private copy of its saved database."""
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -34,6 +42,50 @@ def collect(vm, start, end, step):
     return out
 
 
+@contextlib.contextmanager
+def serve_copy(db, binary, work=None, wait=30.0):
+    """VictoriaMetrics on a copy of a saved database, so the job's own files are never written; yields its base URL."""
+    tmp = Path(tempfile.mkdtemp(prefix="omnistat-import-", dir=work))
+    proc = None
+    try:
+        shutil.copytree(db, tmp / "db", ignore=shutil.ignore_patterns("flock.lock"))
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        proc = subprocess.Popen([str(binary), f"-storageDataPath={tmp / 'db'}", f"-httpListenAddr=127.0.0.1:{port}", "-retentionPeriod=10y", "-memory.allowedPercent=5"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        url, deadline = f"http://127.0.0.1:{port}", time.time() + wait
+        while True:
+            try:
+                urllib.request.urlopen(f"{url}/health", timeout=2).close()
+                break
+            except OSError:
+                if proc.poll() is not None or time.time() > deadline:
+                    raise OSError(f"{binary} did not start on a copy of {db}") from None
+                time.sleep(0.25)
+        yield url
+    finally:
+        if proc is not None:
+            proc.terminate()
+            try:
+                proc.wait(10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def victoria_binary(job_dir):
+    """AI4S_VICTORIA_BINARY, else `victoria_binary` of the Omnistat config the job ran with; None when it is not executable here."""
+    path = os.environ.get("AI4S_VICTORIA_BINARY")
+    config = Path(job_dir) / "omnistat.config"
+    if not path and config.exists():
+        for line in config.read_text(errors="replace").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "victoria_binary":
+                path = value.strip()
+    return path if path and os.access(path, os.X_OK) else None
+
+
 class OmnistatSampler(threading.Thread):
     """Follows the jobs that tools/hpc/telemetry.sh started Omnistat for; a job is sampled only while its database answers."""
 
@@ -44,23 +96,63 @@ class OmnistatSampler(threading.Thread):
         self.last = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
         self.warned = set()
 
-    def jobs(self):
-        """Jobs with an Omnistat `start` event and no `end` yet."""
+    def jobs(self, ended=False):
+        """Omnistat `start` events of the jobs with no `end` yet; with `ended`, (start, end timestamp, job dir) of the finished ones."""
         out = []
         for path in sorted(self.root.glob("[0-9]*/events.jsonl")):
-            start = None
+            start = end = None
             for line in path.read_text(errors="replace").splitlines():
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
                 if e.get("event") == "start" and e.get("source") == "omnistat":
-                    start = e
-                elif e.get("event") == "end":
-                    start = None
-            if start:
+                    start, end = e, None
+                elif e.get("event") == "end" and start:
+                    end = e.get("ts")
+            if start and ended and end:
+                out.append((start, epoch(end), path.parent))
+            elif start and not ended and not end:
                 out.append(start)
         return out
+
+    def _store(self, jobid, job, samples):
+        self.store.append([{"campaign": self.campaign, "ts": ts, "source": "omnistat", "kind": "omnistat.sample", "job": jobid,
+                            "stage": job.get("stage_id"), "data": {"gpus": samples[ts]}} for ts in sorted(samples)])
+        self.last[jobid] = max(samples)
+
+    def _save(self):
+        self.state_file.parent.mkdir(parents=True, exist_ok=True)
+        self.state_file.write_text(json.dumps(self.last))
+
+    def import_finished(self, work=None):
+        """Each finished job once: the samples after the last one stored live, read from a copy of its saved database."""
+        stored = 0
+        for job, end, job_dir in self.jobs(ended=True):
+            jobid, step = str(job.get("slurm_jobid")), max(float(job.get("interval_s") or 10), 5.0)
+            if self.last.get(f"done:{jobid}"):
+                continue
+            binary, db = victoria_binary(job_dir), job_dir / "omnistat-db"
+            if not binary or not db.is_dir():
+                if jobid not in self.warned:
+                    self.warned.add(jobid)
+                    print(f"omnistat samples for finished job {jobid}: " + ("no database" if binary else "no VictoriaMetrics binary (set AI4S_VICTORIA_BINARY)"), flush=True)
+                continue
+            begin = self.last.get(jobid, epoch(job["ts"]) - step) + step
+            try:
+                with serve_copy(db, binary, work) as vm:
+                    samples = collect(vm, begin, end, step) if end > begin else {}
+            except (OSError, ValueError, KeyError) as e:
+                if jobid not in self.warned:
+                    self.warned.add(jobid)
+                    print(f"omnistat samples for finished job {jobid}: {e}", flush=True)
+                continue
+            if samples:
+                self._store(jobid, job, samples)
+                stored += len(samples)
+            self.last[f"done:{jobid}"] = 1
+            self._save()
+        return stored
 
     def poll(self, now=None):
         now = time.time() if now is None else now
@@ -80,19 +172,17 @@ class OmnistatSampler(threading.Thread):
                     print(f"omnistat samples for job {jobid}: {e}", flush=True)
                 continue
             if samples:
-                self.store.append([{"campaign": self.campaign, "ts": ts, "source": "omnistat", "kind": "omnistat.sample", "job": jobid,
-                                    "stage": job.get("stage_id"), "data": {"gpus": samples[ts]}} for ts in sorted(samples)])
-                self.last[jobid] = max(samples)
+                self._store(jobid, job, samples)
                 stored += len(samples)
         if stored:
-            self.state_file.parent.mkdir(parents=True, exist_ok=True)
-            self.state_file.write_text(json.dumps(self.last))
+            self._save()
         return stored
 
     def run(self):
         while True:
             try:
                 self.poll()
+                self.import_finished()
             except OSError as e:
                 print(f"omnistat sampler: {e}", flush=True)
             time.sleep(self.period)
