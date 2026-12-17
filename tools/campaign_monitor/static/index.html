@@ -1227,6 +1227,15 @@ function drawGrid() {
 // Served as plain files (no monitor API), the page reads data/campaigns.json and data/<campaign>.json once.
 let staticData = false, listed = false;
 const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
+// A static export may store LLM calls as rows of one "packed" event and Omnistat cells as arrays.
+function unpack(list) {
+  const out = [];
+  for (const e of list) {
+    if (e.kind === "packed") for (const r of e.data.rows) out.push({ ts: r[0], source: r[1], kind: e.data.kind, job: null, stage: null, data: Object.fromEntries(e.data.fields.map((f, i) => [f, r[i + 2]]).filter(x => x[1] != null)) });
+    else { if (e.data?.cells) e.data = { gpus: Object.fromEntries(Object.entries(e.data.cells).map(([k, v]) => [k, Object.fromEntries(e.data.fields.map((f, i) => [f, v[i]]).filter(x => x[1] != null))])) }; out.push(e); }
+  }
+  return out.sort((a, b) => a.ts - b.ts);
+}
 async function poll() {
   try {
     if (!listed) {
@@ -1235,7 +1244,7 @@ async function poll() {
       listed = true; $("pick").innerHTML = list.map(c => `<option>${esc(c.name)}</option>`).join("");
       if (!campaign && list.length) campaign = list[0].name;
     }
-    if (campaign && staticData) { events = await getJSON(`data/${encodeURIComponent(campaign)}.json`); if (events.length) refresh(); return; }
+    if (campaign && staticData) { events = unpack(await getJSON(`data/${encodeURIComponent(campaign)}.json`)); if (events.length) refresh(); return; }
     if (campaign) {
       let got = 0, n;
       do { const batch = await (await fetch(`api/events?campaign=${encodeURIComponent(campaign)}&after=${events.length}`)).json(); n = batch.length; events.push(...batch); got += n; } while (n >= 5000);
