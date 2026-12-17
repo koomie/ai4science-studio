@@ -22,6 +22,7 @@ from jsonschema import Draft202012Validator
 from ai4s_agents import overview, runs, slurm
 from ai4s_validate.discover import repo_root_from
 from campaign_monitor import TOKEN_HEADER
+from campaign_monitor.campaign_agents import CampaignAgentsImporter
 from campaign_monitor.omnistat import OmnistatSampler
 from campaign_monitor.run_dir import AgentsWriter, OverviewPoller, TelemetryImporter
 from campaign_monitor.server import serve
@@ -235,6 +236,21 @@ class RunDirTests(Tmp):
         self.assertTrue(poller.poll(jobs, NOW))
         stages = {s["id"]: s for s in store.after("c1", 1)[0]["data"]["stages"]}
         self.assertEqual(stages["defect_migration"]["outcomes"], {"n": 2, "converged": 1})
+
+
+class CampaignAgentsTests(Tmp):
+    def test_log_lines_and_the_stage_graph_are_stored_once(self) -> None:
+        run, store = self.tmp / "run", Store(self.tmp / "store")
+        (run / "agents").mkdir(parents=True)
+        (run / "agents/events.jsonl").write_text(json.dumps({"at": "2026-12-16T12:00:00+00:00", "kind": "submitted", "stage": "finetune", "job_ids": [7]}) + "\n")
+        imp = CampaignAgentsImporter(run, "c", store, campaign_yaml=CAMPAIGN)
+        self.assertEqual((imp.poll(), imp.poll()), (2, 0))
+        graph, sub = store.after("c", 0)
+        self.assertEqual((graph["kind"], graph["ts"], sub["kind"], sub["job"]), ("campaign_agents.stage_graph", sub["ts"], "campaign_agents.submitted", "7"))
+        ids = {s["id"] for s in graph["data"]["stages"]}
+        self.assertIn(["finetune", "finetune_ensemble"], graph["data"]["edges"])
+        self.assertTrue(all(a in ids and b in ids for a, b in graph["data"]["edges"]))
+        self.assertEqual(CampaignAgentsImporter(run, "c", store, campaign_yaml=CAMPAIGN).poll(), 0)
 
 
 class FakeVM(BaseHTTPRequestHandler):

@@ -198,6 +198,10 @@ body:not(.view-campaign) #cview, body.view-campaign main { display: none; }
 .st.waiting-approval { background: var(--warning); color: #0b0b0b; box-shadow: none; }
 #stagecard { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #stagewrap { flex: 1; min-height: 0; overflow: auto; }
+body.camp #stagewrap { display: flex; flex-direction: column; } body.camp #sg { order: 2; flex: none; margin-top: 14px; } body.camp #smx { position: sticky; left: 0; flex: none; }
+#cview, #stagecard { min-width: 0; }
+body.camp.view-campaign:not(.nograph) { height: auto; min-height: 100%; grid-template-rows: auto auto auto; align-content: start; }
+body.camp:not(.nograph) #stagecard { flex: none; } body.camp:not(.nograph) #stagewrap { flex: none; overflow: auto hidden; }
 #sg { display: block; }
 #sg text { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); }
 #sg .count { text-anchor: end; fill: var(--text2); }
@@ -281,7 +285,7 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
 .nm2 .hc { height: 14px; border-radius: 2px; }
 .nm2 .hc.na { background: var(--wash); box-shadow: none; }
 .drill { margin-top: 10px; min-height: 52px; }
-body:not(.camp) .campstat, body:not(.camp) #smx, body.camp #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
+body:not(.camp) .campstat, body:not(.camp) #smx, body.camp.nograph #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
 body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 @media (max-width: 1500px) { body.campview .stat.jobonly { display: none; } }
 .stat span { white-space: nowrap; }
@@ -631,6 +635,7 @@ function campEvent(m, kind, e) {
       else if (d.state === "waiting_operations" || d.state === "waiting_budget") say("coordinator", `${st} paused`, `${d.branch}: ${cut(d.note, 300) || d.state}.`.replace("….", "…"), false, [`cwait|${st}|${d.state === "waiting_budget" ? "budget" : "operations"}`, d.branch]);
       break;
     }
+    case "stage_graph": c.graph = d; break;
     case "review": c.reviews.push({ t, stage: st, branch: d.branch, verdict: d.verdict, mode: d.mode }); if (d.verdict === "suspicious") say("reviewer", `${st} flagged suspicious`, `${d.branch}${d.assessment ? ": assessed " + d.assessment : ""}.`, true, ["creview|" + st, d.branch]); break;
     case "submitted": { const ids = d.job_ids || []; c.subs.push({ t, stage: st, branch: d.branch, jobs: ids, nh: +d.node_hours || 0 }); say("coordinator", `submitted ${st}`, `${d.branch}: Slurm job${ids.length > 1 ? "s" : ""} ${ids.join(", ")} · ${+d.node_hours || 0} node-hours requested.`, false, ["csub|" + st, d.branch]); break; }
     case "job_record": c.recs.push({ t, stage: st, branch: d.branch, jobs: d.job_ids || [], end: d.end_state, used: d.node_hours_used || 0, run: d.run_h || 0, wait: d.queue_wait_h || 0 }); break;
@@ -743,6 +748,15 @@ function campCampaign() {
   $("stage-note").textContent = `Cycle ${c.cycle ?? "–"} · one row per stage, one column per hypothesis branch`;
   const html = `<table class="mx"><colgroup><col style="width:190px">${brs.map(() => "<col>").join("")}<col style="width:210px"></colgroup><thead><tr><th>Stage</th>${brs.map(b => `<th>${esc(b)}</th>`).join("")}<th>Reviews</th></tr></thead><tbody>${rows}</tbody></table>`;
   if (campHtml.mx !== html) { campHtml.mx = html; $("smx").innerHTML = html; }
+  // Studio's stage graph below the grid: each box takes the furthest-along state of its branches and counts the ones done.
+  document.body.classList.toggle("nograph", !c.graph);
+  if (!c.graph) return;
+  const rank = ["failed", "running", "queued", "waiting-approval", "blocked"], stages = c.graph.stages.map(g => {
+    if (!c.stages.includes(g.id)) return { id: g.id, where: g.where, state: "not-started" };
+    const ks = brs.map(b => cellAt(c.cells.get(b + "|" + g.id) || [], T)).filter(Boolean).map(x => CSTATE[x.state] || "unknown"), done = ks.filter(k => k === "done").length;
+    return { id: g.id, where: g.where, state: rank.find(k => ks.includes(k)) || (done && done === ks.length ? "done" : done ? "running" : "not-started"), outcomes: { converged: done, n: brs.length } }; });
+  drawStages({ camp: true, key: stages.map(x => x.state + (x.outcomes?.converged ?? "")).join(), d: { stages, edges: c.graph.edges } });
+  $("stage-note").textContent = `Cycle ${c.cycle ?? "–"} · one row per stage, one column per hypothesis branch · below: Studio stage graph with branches done per stage · ${c.stages.length} of ${c.graph.stages.length} stages ran`;
 }
 $("smx").addEventListener("pointermove", e => {
   const td = e.target.closest("[data-cc]"); if (!td || !M?.camp) return tip();
@@ -992,28 +1006,47 @@ function drawStages(o) {
   const svg = $("sg"), width = $("stagewrap").clientWidth;
   if (!o) { svg.setAttribute("width", width); svg.setAttribute("height", 48); svg.innerHTML = `<text class="lanelabel" x="4" y="28">No stage graph yet: the Studio overview poller has not reported for this campaign.</text>`; return; }
   const live = M.stage && M.startT != null && M.startT <= T && (M.endT == null || T < M.endT);
-  const key = [M.overviews.indexOf(o), live, width].join("/"); if (key === stageKey) return; stageKey = key;
+  const key = [o.key ?? M.overviews.indexOf(o), live, width].join("/"); if (key === stageKey) return; stageKey = key;
   const stages = o.d.stages, ids = new Set(stages.map(s => s.id)), depth = new Map(stages.map(s => [s.id, 0]));
   const edges = o.d.edges.filter(([a, b]) => ids.has(a) && ids.has(b));
   for (let pass = 0; pass < stages.length; pass++) for (const [a, b] of edges) if (depth.get(b) < depth.get(a) + 1) depth.set(b, depth.get(a) + 1);
   const cols = Math.max(...depth.values()) + 1, lanes = [...new Set(stages.map(s => s.where))];
-  const pad = 12, gap = 36, bh = 22, rg = 5, W = Math.max(width, cols * 170), bw = Math.min(240, (W - 2 * pad - gap * (cols - 1)) / cols);
-  const pos = new Map(), back = [], front = []; let y = 0;
-  for (const lane of lanes) {
-    const per = Array.from({ length: cols }, () => []);
-    stages.filter(s => s.where === lane).forEach(s => per[depth.get(s.id)].push(s));
-    const h = 28 + Math.max(...per.map(c => c.length)) * (bh + rg) + 3;
-    back.push(`<rect class="lane" x="0" y="${y}" width="${W}" height="${h}" rx="6"/><text class="lanelabel" x="${pad}" y="${y + 18}">${esc(WHERE[lane] || lane)}</text>`);
-    per.forEach((col, c) => col.forEach((s, r) => pos.set(s.id, { x: pad + c * (bw + gap), y: y + 28 + r * (bh + rg) })));
-    y += h + 10;
-  }
-  for (const [a, b] of edges) {
-    const p = pos.get(a), q = pos.get(b), x1 = p.x + bw, y1 = p.y + bh / 2, y2 = q.y + bh / 2, dx = Math.max(gap / 2, (q.x - x1) / 2);
-    back.push(`<path class="edge" d="M${x1},${y1}C${x1 + dx},${y1} ${q.x - dx},${y2} ${q.x},${y2}"/>`);
+  const pad = 12, gap = 36, bh = 22, rg = 5, pos = new Map(), back = [], front = [];
+  let W = Math.max(width, cols * 170), bw = Math.min(240, (W - 2 * pad - gap * (cols - 1)) / cols), y = 0;
+  const grid = lanes.map(lane => { const per = Array.from({ length: cols }, () => []); stages.filter(s => s.where === lane).forEach(s => per[depth.get(s.id)].push(s)); return { lane, per, n: Math.max(...per.map(c => c.length)) }; });
+  if (o.camp) {
+    // fits the card's width: dependency depth runs down the page and each lane is a column
+    const hg = 10, vg = 24, lg = 10, n = grid.reduce((a, l) => a + l.n, 0); let x = 0;
+    const mean = s => { const r = edges.filter(e => e[1] === s.id).map(e => pos.get(e[0]).x); return r.length ? r.reduce((a, b) => a + b) / r.length : Infinity; };
+    W = width; bw = Math.min(240, (W - grid.length * 2 * pad - lg * (grid.length - 1) - hg * (n - grid.length)) / n); y = 28 + cols * (bh + vg) - vg + 12;
+    for (const l of grid) {
+      l.x = x; l.w = 2 * pad + l.n * bw + (l.n - 1) * hg; x += l.w + lg;
+      back.push(`<rect class="lane" x="${l.x}" y="0" width="${l.w}" height="${y}" rx="6"/><text class="lanelabel" x="${l.x + pad}" y="18">${esc(WHERE[l.lane] || l.lane)}</text>`);
+    }
+    // each row is centered in its lane and ordered by where its dependencies sit
+    for (let d = 0; d < cols; d++) for (const l of grid) {
+      const row = l.per[d].sort((a, b) => mean(a) - mean(b)), x0 = l.x + (l.w - row.length * bw - (row.length - 1) * hg) / 2;
+      row.forEach((s, i) => pos.set(s.id, { x: x0 + i * (bw + hg), y: 28 + d * (bh + vg) }));
+    }
+    for (const [a, b] of edges) {
+      const p = pos.get(a), q = pos.get(b), x1 = p.x + bw / 2, y1 = p.y + bh, x2 = q.x + bw / 2, dy = (q.y - y1) / 2;
+      back.push(`<path class="edge" d="M${x1},${y1}C${x1},${y1 + dy} ${x2},${q.y - dy} ${x2},${q.y}"/>`);
+    }
+  } else {
+    for (const l of grid) {
+      const h = 28 + l.n * (bh + rg) + 3;
+      back.push(`<rect class="lane" x="0" y="${y}" width="${W}" height="${h}" rx="6"/><text class="lanelabel" x="${pad}" y="${y + 18}">${esc(WHERE[l.lane] || l.lane)}</text>`);
+      l.per.forEach((col, c) => col.forEach((s, r) => pos.set(s.id, { x: pad + c * (bw + gap), y: y + 28 + r * (bh + rg) })));
+      y += h + 10;
+    }
+    for (const [a, b] of edges) {
+      const p = pos.get(a), q = pos.get(b), x1 = p.x + bw, y1 = p.y + bh / 2, y2 = q.y + bh / 2, dx = Math.max(gap / 2, (q.x - x1) / 2);
+      back.push(`<path class="edge" d="M${x1},${y1}C${x1 + dx},${y1} ${q.x - dx},${y2} ${q.x},${y2}"/>`);
+    }
   }
   for (const s of stages) {
     const oc = s.outcomes, count = oc ? `${oc.converged}/${oc.n}` : "", fit = Math.floor((bw - 34 - (count ? count.length * 6.7 + 10 : 0)) / 6.7);
-    const { x, y: by } = pos.get(s.id), cur = s.id === M.stage;
+    const { x, y: by } = pos.get(s.id), cur = !o.camp && s.id === M.stage;
     const state = cur && live ? "running" : s.blocked && ["not-started", "unknown"].includes(s.state) ? "blocked" : s.state, fill = SOLID[state];
     const cls = ["box", state, ["not-started", "unknown", "queued"].includes(state) ? "idle" : "", cur ? "current" : ""].join(" ");
     front.push(`<g data-stage="${esc(s.id)}" data-state="${state}"><rect class="${cls}" x="${x}" y="${by}" width="${bw}" height="${bh}" rx="4"/>` +

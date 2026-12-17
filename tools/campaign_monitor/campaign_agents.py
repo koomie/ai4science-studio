@@ -8,6 +8,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from ai4s_agents import overview
+
 FILES = {"events.jsonl": "campaign_agents.", "job-records.jsonl": "campaign_agents.job_record"}
 OPERATIONS = {"operations_decision", "supervisor_action", "supervisor_repair", "env_check", "campaign_reset"}
 MAX_TEXT = 2000
@@ -29,9 +31,9 @@ def convert(e, prefix):
 class CampaignAgentsImporter(threading.Thread):
     """Follows the two files; each line is imported once, also across monitor restarts."""
 
-    def __init__(self, run_dir, campaign, store, period=2.0):
+    def __init__(self, run_dir, campaign, store, period=2.0, campaign_yaml=None):
         super().__init__(daemon=True)
-        self.root, self.campaign, self.store, self.period = Path(run_dir) / "agents", campaign, store, period
+        self.root, self.campaign, self.store, self.period, self.campaign_yaml = Path(run_dir) / "agents", campaign, store, period, campaign_yaml
         self.state_file = store.root / campaign / "campaign-agents-offsets.json"
         self.offsets = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
 
@@ -54,6 +56,12 @@ class CampaignAgentsImporter(threading.Thread):
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue
                 batch.append({"campaign": self.campaign, "ts": ts, "source": source, "kind": kind, "job": job, "stage": stage, "data": data})
+        if batch and self.campaign_yaml and not self.offsets.get("stage_graph"):
+            # Studio's stage graph for this campaign, stored once at the time of the first log line.
+            ov = overview.build(Path(self.campaign_yaml), jobs=[], run_dir=self.root.parent)
+            graph = {"stages": [{"id": s["id"], "where": s["where"]} for s in ov["stages"]], "edges": [list(e) for e in ov["edges"]]}
+            batch.insert(0, {"campaign": self.campaign, "ts": min(e["ts"] for e in batch), "source": "coordinator", "kind": "campaign_agents.stage_graph", "job": None, "stage": None, "data": graph})
+            self.offsets["stage_graph"] = 1
         for i in range(0, len(batch), 500):
             self.store.append(batch[i:i + 500])
         if batch:
