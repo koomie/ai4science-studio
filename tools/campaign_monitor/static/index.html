@@ -11,7 +11,7 @@
   --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
   --mlip: #257de0; --dft: #f47230; --training: #00b894; --llm: #7d7d7d; --health: #b4b4b4;
   --idle: #ececec; --step: #dcdcdc; --wash: #f3f3f3;
-  --accent: #6747d6;
+  --accent: #6747d6; --prog: #2a78d6;
   --good: #0aac23; --critical: #dc3c3d; --warning: #fbb315; --serious: #f18a59;
 }
 @media (prefers-color-scheme: dark) {
@@ -211,6 +211,8 @@ body.camp:not(.nograph) #stagecard { flex: none; } body.camp:not(.nograph) #stag
 #sg .edge { fill: none; stroke: var(--axis); stroke-width: 1; }
 #sg .box { fill: var(--surface); stroke: var(--axis); stroke-width: 1; }
 #sg .box.idle { stroke-dasharray: 3 3; }
+#sg .box.cprog { fill: color-mix(in srgb, var(--prog) 18%, var(--surface)); stroke: var(--prog); }
+#sg .box.cdone { fill: color-mix(in srgb, var(--good) 16%, var(--surface)); stroke: color-mix(in srgb, var(--good) 60%, var(--surface)); }
 #sg .box.blocked { stroke: var(--serious); stroke-width: 1.5; }
 #sg .box.failed { stroke: var(--critical); stroke-width: 1.5; }
 #sg .box.current { stroke: var(--text); stroke-width: 2; stroke-dasharray: none; }
@@ -748,13 +750,14 @@ function campCampaign() {
   $("stage-note").textContent = `Cycle ${c.cycle ?? "–"} · one row per stage, one column per hypothesis branch`;
   const html = `<table class="mx"><colgroup><col style="width:190px">${brs.map(() => "<col>").join("")}<col style="width:210px"></colgroup><thead><tr><th>Stage</th>${brs.map(b => `<th>${esc(b)}</th>`).join("")}<th>Reviews</th></tr></thead><tbody>${rows}</tbody></table>`;
   if (campHtml.mx !== html) { campHtml.mx = html; $("smx").innerHTML = html; }
-  // Studio's stage graph below the grid: each box takes the furthest-along state of its branches and counts the ones done.
+  // Studio's stage graph below the grid: a box is green once every branch is done and counts the branches done from the stage's first activity.
   document.body.classList.toggle("nograph", !c.graph);
   if (!c.graph) return;
-  const rank = ["failed", "running", "queued", "waiting-approval", "blocked"], stages = c.graph.stages.map(g => {
+  const stages = c.graph.stages.map(g => {
     if (!c.stages.includes(g.id)) return { id: g.id, where: g.where, state: "not-started" };
     const ks = brs.map(b => cellAt(c.cells.get(b + "|" + g.id) || [], T)).filter(Boolean).map(x => CSTATE[x.state] || "unknown"), done = ks.filter(k => k === "done").length;
-    return { id: g.id, where: g.where, state: rank.find(k => ks.includes(k)) || (done && done === ks.length ? "done" : done ? "running" : "not-started"), outcomes: { converged: done, n: brs.length } }; });
+    const started = ks.some(k => !["not-started", "unknown"].includes(k));
+    return { id: g.id, where: g.where, state: done === brs.length ? "done" : "not-started", outcomes: started ? { converged: done, n: brs.length } : null }; });
   drawStages({ camp: true, key: stages.map(x => x.state + (x.outcomes?.converged ?? "")).join(), d: { stages, edges: c.graph.edges } });
   $("stage-note").textContent = `Cycle ${c.cycle ?? "–"} · one row per stage, one column per hypothesis branch · below: Studio stage graph with branches done per stage · ${c.stages.length} of ${c.graph.stages.length} stages ran`;
 }
@@ -1023,6 +1026,11 @@ function drawStages(o) {
       l.x = x; l.w = 2 * pad + l.n * bw + (l.n - 1) * hg; x += l.w + lg;
       back.push(`<rect class="lane" x="${l.x}" y="0" width="${l.w}" height="${y}" rx="6"/><text class="lanelabel" x="${l.x + pad}" y="18">${esc(WHERE[l.lane] || l.lane)}</text>`);
     }
+    let kx = grid[0].x + grid[0].w - pad;
+    for (const [label, kind] of [["complete", "cdone"], ["in progress", "cprog"], ["not started", "idle"]]) {
+      kx -= label.length * 6.1; back.push(`<text class="lanelabel" x="${kx}" y="18">${label}</text>`);
+      kx -= 18; back.push(`<rect class="box ${kind}" x="${kx}" y="8" width="13" height="13" rx="3"/>`); kx -= 14;
+    }
     // each row is centered in its lane and ordered by where its dependencies sit
     for (let d = 0; d < cols; d++) for (const l of grid) {
       const row = l.per[d].sort((a, b) => mean(a) - mean(b)), x0 = l.x + (l.w - row.length * bw - (row.length - 1) * hg) / 2;
@@ -1047,6 +1055,14 @@ function drawStages(o) {
   for (const s of stages) {
     const oc = s.outcomes, count = oc ? `${oc.converged}/${oc.n}` : "", fit = Math.floor((bw - 34 - (count ? count.length * 6.7 + 10 : 0)) / 6.7);
     const { x, y: by } = pos.get(s.id), cur = !o.camp && s.id === M.stage;
+    if (o.camp) {
+      // campaign-agents runs: the box color alone says not started, in progress or complete
+      const kind = s.state === "done" ? "cdone" : oc ? "cprog" : "idle", n = kind === "cprog" ? count : "", room = Math.floor((bw - 20 - (n ? n.length * 6.7 + 10 : 0)) / 6.7);
+      front.push(`<g data-stage="${esc(s.id)}" data-state="${kind}"><rect class="box ${kind}" x="${x}" y="${by}" width="${bw}" height="${bh}" rx="4"/>` +
+        `<text x="${x + 10}" y="${by + bh / 2 + 4}">${esc(s.id.length > room ? s.id.slice(0, room - 1) + "\u2026" : s.id)}</text>` +
+        (n ? `<text class="count" x="${x + bw - 8}" y="${by + bh / 2 + 4}">${n}</text>` : "") + `</g>`);
+      continue;
+    }
     const state = cur && live ? "running" : s.blocked && ["not-started", "unknown"].includes(s.state) ? "blocked" : s.state, fill = SOLID[state];
     const cls = ["box", state, ["not-started", "unknown", "queued"].includes(state) ? "idle" : "", cur ? "current" : ""].join(" ");
     front.push(`<g data-stage="${esc(s.id)}" data-state="${state}"><rect class="${cls}" x="${x}" y="${by}" width="${bw}" height="${bh}" rx="4"/>` +
