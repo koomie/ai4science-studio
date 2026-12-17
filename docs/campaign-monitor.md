@@ -21,6 +21,7 @@ The default bind address is loopback; compute nodes can post only when `--host` 
 | `tools/hpc/telemetry.sh` files | `--run-dir`: the monitor follows `telemetry/<jobid>/{events,heartbeat}.jsonl` | `job.start`, `job.end`, `job.mark`, `job.heartbeat`, step markers as phases, `omnistat.status` (from the helper's `verify` event: nodes with GPU data and with labels, against the job's node count) |
 | Stage jobs | With `AI4S_TELEMETRY=omnistat`, `campaign_launch.sh` and the active-learning fan-out submit each stage job inside `tools/hpc/telemetry_job.sh`, which calls `telemetry.sh` start and stop around the job script. Files go to `<output dir>/telemetry/<jobid>/` unless `AI4S_TELEMETRY_ROOT` is set, so one `--run-dir` covers every job of the campaign. The launcher takes the setting from `telemetry.default` in `sites/lux.yaml` or the campaign, or from a stage's `telemetry: {omnistat: true|false, reason: ...}`; an `AI4S_TELEMETRY` set by the caller overrides it. `campaigns/w-alloy-lux` sets `telemetry.default: omnistat`; the site default stays `none`. Starting Omnistat costs a job about 15 s and its first data arrives after one push interval, so opt out stages whose jobs run a minute or less | Same as the row above, for every stage job |
 | Omnistat | `--run-dir`: while a job that started Omnistat through `telemetry.sh` is running, the monitor queries that job's user-mode database (`vm_host` and `port` of the `start` event) every 10 s, staying one push interval (`AI4S_TELEMETRY_PUSH_S`, default 60 s) behind so that every node's samples have arrived. The monitor must be able to reach that port; a job whose database does not answer is skipped with one log line. Once a job has ended, the monitor reads the rest of its samples (or all of them, when it was not running during the job) from the saved `telemetry/<job id>/omnistat-db`: it serves a temporary copy with the VictoriaMetrics binary named in the job's `omnistat.config` (or `AI4S_VICTORIA_BINARY`) on a loopback port, so the saved database is never written. This needs a host where that binary runs, such as a Lux login node. | `omnistat.sample`: per GPU (`node/card`) utilization, power, memory used (%) and temperature |
+| Campaign agents (`tools/campaign_agents`) | `--run-dir`: the monitor follows `agents/events.jsonl` and `agents/job-records.jsonl` | `campaign_agents.<kind>` for each line (LLM calls, decisions, job submissions and results) and `campaign_agents.job_record`; text fields are cut at 2000 characters |
 | Agent overview | `--campaign-yaml`: the monitor runs `ai4s_agents.overview` every 30 s (add `--no-slurm` to skip `squeue`/`sacct`) | `studio.overview`: stage graph, node-hours, and per stage the number of `outcome.json` files and how many say `converged` |
 
 Event shape: [`schemas/campaign-event.schema.json`](../schemas/campaign-event.schema.json). `kind` is open; the dashboard ignores kinds
@@ -48,8 +49,42 @@ that post from a Slurm job are `lux_compute`; `job: local` is `login`; an event'
 A campaign that spans several Slurm jobs, one after another or at the same time, gets a job chooser next to the title (`&job=ID`, or
 `&job=all` for the jobs together); the Campaign page always covers the whole campaign.
 
-With Omnistat samples and no scheduler reports, the Job page shows the job's nodes and GPUs coloured by measured utilization, and the
+With Omnistat samples and no scheduler reports, the Job page shows the job's nodes and GPUs colored by measured utilization, and the
 Hardware page shows the per-GPU traces and GPU-hours by workflow phase.
+
+## View a finished run
+
+The monitor does not have to run during the campaign: started later with `--run-dir`, it imports everything the run left behind.
+It needs Python with PyYAML and jsonschema (`AI4S_PYTHON` names the interpreter, default `python3`) and a checkout of this repository.
+
+On the login node, with the run dir in place:
+
+```bash
+tools/hpc/campaign_monitor.sh --root "$HOME/monitor-events" --port 8900 --no-slurm --run-dir "$RUN" --campaign my-run
+ssh -N -L 8900:127.0.0.1:8900 <login node>    # on your own machine
+```
+
+Then open `http://127.0.0.1:8900/?campaign=my-run`. The campaign name is free; it is the name the run gets in the dashboard.
+The monitor writes `agents.jsonl` into the run dir, so point it at a copy when the run dir is not yours to write to.
+
+On your own machine, from a copy: the monitor reads only `agents/events.jsonl`, `agents/job-records.jsonl` and `telemetry/` of the run dir.
+
+```bash
+rsync -a --include='agents/' --include='agents/*.jsonl' --include='telemetry/***' --exclude='*' <login node>:"$RUN"/ run-copy/
+tools/hpc/campaign_monitor.sh --root monitor-events --port 8900 --no-slurm --run-dir run-copy --campaign my-run
+```
+
+Omnistat samples of finished jobs are read with the VictoriaMetrics binary, which exists on the cluster and usually not on a laptop.
+Without it the monitor logs `no VictoriaMetrics binary (set AI4S_VICTORIA_BINARY)` and the Hardware page stays empty. Either set
+`AI4S_VICTORIA_BINARY` to a local binary of the same version, or run the monitor once on the login node and copy its `--root`:
+the imported events, Omnistat samples included, are stored there, and a monitor started with only that `--root` serves them.
+
+```bash
+rsync -a <login node>:monitor-events/ monitor-events/
+tools/hpc/campaign_monitor.sh --root monitor-events --port 8900
+```
+
+An import is incremental and kept in `--root`: restarting the monitor on the same root and run dir adds only what is new.
 
 ## Not in this version
 
