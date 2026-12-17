@@ -297,6 +297,7 @@ class OmnistatTests(Tmp):
             self.assertEqual([x.message for x in EVENT.iter_errors(e)], [], e["kind"])
         self.assertEqual({(e["kind"], e["source"], e["job"]) for e in events}, {("omnistat.sample", "omnistat", "900002")})
         self.assertEqual(events[0]["data"]["gpus"]["lux101/1"], {"util": 50.0, "power": 50.0, "mem": 50.0, "temp": 50.0})
+        self.assertEqual(set(events[0]["data"]["hosts"]["lux101"]), {"cpu", "mem"})
         self.assertEqual(sampler.poll(now=self.T0 + 180), 0)
         self.assertEqual(OmnistatSampler(self.tmp / "run", "c1", store).poll(now=self.T0 + 210), 3)
 

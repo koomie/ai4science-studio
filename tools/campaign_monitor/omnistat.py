@@ -23,6 +23,7 @@ from campaign_monitor.run_dir import TelemetryDirs
 from campaign_monitor.run_dir import epoch
 
 METRICS = {"util": "rocm_utilization_percentage", "power": "rocm_average_socket_power_watts", "mem": "rocm_vram_used_percentage", "temp": "rocm_temperature_celsius"}
+HOST_METRICS = {"cpu": "100 * omnistat_host_cpu_aggregate_core_utilization / omnistat_host_cpu_num_logical_cores", "mem": "100 * (1 - omnistat_host_mem_available_bytes / omnistat_host_mem_total_bytes)"}
 
 
 def fetch(vm, query, start, end, step, timeout=10):
@@ -32,16 +33,28 @@ def fetch(vm, query, start, end, step, timeout=10):
 
 
 def collect(vm, start, end, step):
-    """{timestamp: {"node/card": {util, power, mem, temp}}} for the range."""
+    """{timestamp: {"gpus": {"node/card": {util, power, mem, temp}}, "hosts": {node: {cpu, mem}}}} for the range."""
     out = {}
-    for key, name in METRICS.items():
-        for series in fetch(vm, name, start, end, step):
-            m = series["metric"]
-            host = (m.get("instance") or m.get("host") or "?").split(":")[0].split(".")[0]
-            for ts, value in series["values"]:
-                cell = out.setdefault(float(ts), {}).setdefault(f"{host}/{m.get('card', '0')}", {})
-                cell[key] = max(cell.get(key, 0.0), round(float(value), 1))
+    for group, metrics in (("gpus", METRICS), ("hosts", HOST_METRICS)):
+        for key, query in metrics.items():
+            for series in fetch(vm, query, start, end, step):
+                m = series["metric"]
+                host = (m.get("instance") or m.get("host") or "?").split(":")[0].split(".")[0]
+                name = f"{host}/{m.get('card', '0')}" if group == "gpus" else host
+                for ts, value in series["values"]:
+                    cell = out.setdefault(float(ts), {"gpus": {}, "hosts": {}})[group].setdefault(name, {})
+                    cell[key] = max(cell.get(key, 0.0), round(float(value), 1))
     return out
+
+
+def processes(vm, start, end, step, top=8):
+    """{command name: process-samples} of the job's longest-lived commands, from Omnistat's per-process I/O series."""
+    seen = {}
+    for series in fetch(vm, "count by (cmd) (omnistat_host_io_read_total_bytes)", start, end, step):
+        cmd = series["metric"].get("cmd")
+        if cmd:
+            seen[cmd] = seen.get(cmd, 0) + int(sum(float(v) for _, v in series["values"]))
+    return dict(sorted(seen.items(), key=lambda kv: -kv[1])[:top])
 
 
 @contextlib.contextmanager
@@ -120,7 +133,7 @@ class OmnistatSampler(threading.Thread):
 
     def _store(self, jobid, job, samples):
         self.store.append([{"campaign": self.campaign, "ts": ts, "source": "omnistat", "kind": "omnistat.sample", "job": jobid,
-                            "stage": job.get("stage_id"), "data": {"gpus": samples[ts]}} for ts in sorted(samples)])
+                            "stage": job.get("stage_id"), "data": {k: v for k, v in samples[ts].items() if v or k == "gpus"}} for ts in sorted(samples)])
         self.last[jobid] = max(samples)
 
     def _save(self):
@@ -144,6 +157,7 @@ class OmnistatSampler(threading.Thread):
             try:
                 with serve_copy(db, binary, work) as vm:
                     samples = collect(vm, begin, end, step) if end > begin else {}
+                    cmds = processes(vm, epoch(job["ts"]), end, step)
             except (OSError, ValueError, KeyError) as e:
                 if jobid not in self.warned:
                     self.warned.add(jobid)
@@ -152,6 +166,8 @@ class OmnistatSampler(threading.Thread):
             if samples:
                 self._store(jobid, job, samples)
                 stored += len(samples)
+            if cmds:
+                self.store.append([{"campaign": self.campaign, "ts": end, "source": "omnistat", "kind": "omnistat.processes", "job": jobid, "stage": job.get("stage_id"), "data": {"cmd": cmds}}])
             self.last[f"done:{jobid}"] = 1
             self._save()
         return stored

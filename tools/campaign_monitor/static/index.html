@@ -11,7 +11,7 @@
   --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
   --mlip: #257de0; --dft: #f47230; --training: #00b894; --llm: #7d7d7d; --health: #b4b4b4;
   --idle: #ececec; --step: #dcdcdc; --wash: #f3f3f3;
-  --accent: #6747d6; --prog: #2a78d6;
+  --accent: #6747d6; --prog: #2a78d6; --cpu: #c2620a;
   --good: #0aac23; --critical: #dc3c3d; --warning: #fbb315; --serious: #f18a59;
 }
 @media (prefers-color-scheme: dark) {
@@ -20,7 +20,7 @@
     --page: #0b0b0b; --surface: #191919; --text: #efefef; --text2: #9c9c9c;
     --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
     --mlip: #338ced; --dft: #e76624; --training: #00a888; --llm: #8c8c8c; --health: #5c5c5c;
-    --idle: #2c2c2c; --step: #3a3a3a; --wash: #222222; --accent: #7c5ce6;
+    --idle: #2c2c2c; --step: #3a3a3a; --wash: #222222; --accent: #7c5ce6; --cpu: #e0892f;
   }
 }
 * { box-sizing: border-box; }
@@ -221,6 +221,36 @@ body.empty #empty { display: grid; }
 #hview { display: grid; grid-template-columns: 420px minmax(0, 1fr) 430px; gap: 12px; min-height: 0; }
 body:not(.view-hardware) #hview, body.view-hardware main { display: none; }
 #mview { min-height: 0; min-width: 0; overflow: hidden; }
+#oview { display: grid; grid-template-columns: 690px minmax(0, 1fr); gap: 12px; min-height: 0; min-width: 0; }
+body:not(.view-omnistat) #oview, body.view-omnistat main, body.view-omnistat #timeline, body.empty #oview { display: none; }
+#oview > .card { display: flex; flex-direction: column; min-height: 0; }
+#ojob { overflow: auto; }
+.ofil { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; } .ofil > span { width: 52px; flex: none; }
+.ofil .seg { flex-wrap: wrap; }
+table.oj { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.oj .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 5px; } table.oj .sw.host { background: var(--cpu); }
+table.oj thead { position: sticky; top: 0; background: var(--surface); }
+table.oj tr.grp th { text-align: center; cursor: default; padding-bottom: 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; } table.oj tr.grp th + th, table.oj td.g, table.oj tr:not(.grp) th:nth-child(7), table.oj tr:not(.grp) th:nth-child(9) { border-left: 1px solid var(--grid); }
+table.oj th { background: var(--surface); white-space: nowrap; text-align: right; font-weight: 600; color: var(--text2); padding: 0 6px 6px; }
+table.oj td { text-align: right; padding: 3px 6px; border-top: 1px solid var(--grid); white-space: nowrap; }
+table.oj th:first-child, table.oj td:first-child, table.oj th:nth-child(2), table.oj td:nth-child(2), table.oj th:nth-child(3), table.oj td:nth-child(3) { text-align: left; }
+table.oj td:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+table.oj tr { cursor: pointer; } table.oj tbody tr:hover { background: var(--wash); }
+table.oj tr.on { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.ohead { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-bottom: 14px; } .ohead div { display: flex; flex-direction: column; gap: 4px; }
+.ohead span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text2); } .ohead b { font-size: 17px; font-weight: 600; line-height: 1.1; }
+table.oj th.by { color: var(--text); } table.oj th { cursor: pointer; } .ohint { font-size: 11.5px; margin: 0 0 6px; } .sarr { margin-left: 3px; fill: currentColor; } table.oj th sup { font-size: 9px; margin-left: 1px; } table.oj th { user-select: none; }
+#oj-plots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 12px 0 14px; }
+#oj-plots svg { display: block; width: 100%; }
+#oj-plots text, #oj-heat text { font-size: 11px; fill: var(--text2); font-variant-numeric: tabular-nums; }
+#oj-plots text.ttl { font-weight: 600; fill: var(--text); }
+#oj-plots svg { --series: var(--accent); } #oj-plots svg.host { --series: var(--cpu); } #oj-plots .band { fill: color-mix(in srgb, var(--series) 24%, transparent); }
+#oj-plots .mean { fill: none; stroke: var(--series); stroke-width: 1.6; stroke-linejoin: round; }
+#oj-plots .grid { stroke: var(--grid); } #oj-plots .cross { stroke: var(--text2); stroke-dasharray: 2 3; display: none; }
+#oj-heat, #oj-hheat { position: relative; } #oj-heat canvas, #oj-hheat canvas { display: block; } #oj-hwrap { margin-top: 14px; } .ofoot { font-size: 11.5px; margin-top: 12px; }
+#oj-tiles { flex-wrap: nowrap; gap: 8px; } #oj-tiles .tile { padding: 8px 12px; min-width: 0; } #oj-tiles .tile span, #oj-tiles .tile b { white-space: nowrap; } #oj-tiles .tile b { font-size: 20px; }
+.ograd.host { background: linear-gradient(90deg, var(--wash), var(--cpu)) !important; }
+.ograd { display: inline-block; width: 110px; height: 9px; border-radius: 2px; margin: 0 6px; background: linear-gradient(90deg, var(--wash), var(--accent)); vertical-align: -1px; }
 body:not(.view-materials) #mview, body.view-materials main, body.empty #mview { display: none; }
 #hview > .card, .hcol > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .hcol { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
@@ -287,7 +317,7 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
 .nm2 .hc { height: 14px; border-radius: 2px; }
 .nm2 .hc.na { background: var(--wash); box-shadow: none; }
 .drill { margin-top: 10px; min-height: 52px; }
-body:not(.camp) .campstat, body:not(.camp) #smx, body.camp.nograph #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
+body:not(.camp) .campstat, body:not(.camp) #smx, body.camp.nograph #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.view-omnistat .stat.jobonly, body.view-omnistat .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
 body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 @media (max-width: 1500px) { body.campview .stat.jobonly { display: none; } }
 .stat span { white-space: nowrap; }
@@ -312,7 +342,7 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 <header>
   <a class="home" id="home" href="./" title="All campaigns" aria-label="All campaigns" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></a>
   <div class="title"><b id="name">Campaign</b><span class="muted"><span id="sub"></span><select id="jobpick" title="Slurm job" hidden style="margin:0 2px;padding:0 4px;font-size:12px"></select><span id="sub2"></span></span></div>
-  <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware">Hardware</button><button data-view="materials" id="mtab" hidden>Materials</button></div>
+  <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware" id="htab">Hardware</button><button data-view="omnistat" id="otab" hidden>Omnistat</button><button data-view="materials" id="mtab" hidden>Materials</button></div>
   <span class="pill" id="mode"><i></i><span></span></span>
   <div class="stat"><span>Elapsed</span><b id="s-elapsed">–</b></div>
   <div class="stat cycle"><span>Cycle</span><b id="s-round">–</b></div>
@@ -359,6 +389,21 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 
 <div id="mview"></div>
 
+<div id="oview">
+  <section class="card"><div class="head"><h2>Jobs with Omnistat data</h2><div class="legend" id="oj-n"></div></div>
+    <div class="ofil"><span class="muted">Job type</span><div class="seg" id="oj-type"></div></div>
+    <div class="ohint muted">Click a column to sort. Shift-click a second column to order rows that tie on the first.</div>
+    <div id="oj-list" class="scroll"></div></section>
+  <section class="card" id="ojob"><div class="ohead" id="oj-head"></div>
+    <div class="tiles" id="oj-tiles"></div>
+    <div id="oj-plots"></div>
+    <div class="head"><h2>Each GPU over the job</h2><div class="seg" id="oj-heat-tabs"></div><div class="legend" id="oj-heat-legend"></div></div>
+    <div id="oj-heat"><canvas></canvas></div>
+    <div id="oj-hwrap"><div class="head"><h2>Each node's CPU over the job</h2><div class="seg" id="oj-hheat-tabs"></div><div class="legend" id="oj-hheat-legend"></div></div>
+      <div id="oj-hheat"><canvas></canvas></div></div>
+    <div class="ofoot muted" id="oj-foot"></div></section>
+</div>
+
 <section class="card" id="timeline">
   <div class="head"><h2>Campaign timeline</h2><div class="legend" id="tl-legend"></div></div>
   <div class="tlwrap"><div class="tlsub" id="tl-stage"></div><div class="tlplot"><svg id="tl" height="236"></svg><div class="tlsub" id="tl-llm"></div></div></div>
@@ -400,11 +445,18 @@ let events = [], M = null, T = 0, live = true, playing = false, speed = 4, lastF
 function build(evs) {
   evs = [...evs].sort((a, b) => a.ts - b.ts);
   const m = { t0: evs[0].ts, t1: evs[evs.length - 1].ts, tasks: new Map(), steps: [], feed: [], nodes: new Map(),
-              agents: new Map(), keys: [], ended: false, jobs: new Set(), omniJobs: new Set(), rounds: null, cells: new Map(), omnistat: false, pools: {}, cellPool: new Map(), hb: [], maxAge: [], telemetry: null, gh: new Map(), tests: [], checks: [], blocks: [], benchLabels: [], starts: [], memCap: null, omni: [], ostat: [], plans: [], drains: new Map(), stage: null, overviews: [], startT: null, endT: null, endStatus: null };
+              agents: new Map(), keys: [], ended: false, jobs: new Set(), ojobs: new Map(), omniJobs: new Set(), rounds: null, cells: new Map(), omnistat: false, pools: {}, cellPool: new Map(), hb: [], maxAge: [], telemetry: null, gh: new Map(), tests: [], checks: [], blocks: [], benchLabels: [], starts: [], memCap: null, omni: [], ostat: [], plans: [], drains: new Map(), stage: null, overviews: [], startT: null, endT: null, endStatus: null };
   const open = new Map();
   for (const e of evs) {
     const d = e.data, t = e.ts;
     if (e.kind.startsWith(CA)) { campEvent(m, e.kind.slice(CA.length), e); continue; }
+    if (e.kind === "omnistat.processes" && m.ojobs.has(e.job)) m.ojobs.get(e.job).cmd = d.cmd;
+    if (e.kind === "omnistat.peaks" && m.ojobs.has(e.job)) m.ojobs.get(e.job).pk = d;
+    if (e.job && (e.kind === "job.start" || e.kind === "job.end" || e.kind === "omnistat.sample")) {
+      // per-job record for the Omnistat page: when it ran, on which hosts, and its own samples
+      const j = m.ojobs.get(e.job) || { id: e.job, stage: e.stage, t0: null, t1: null, hosts: [], s: [] }; m.ojobs.set(e.job, j); j.stage ??= e.stage;
+      if (e.kind === "job.start") { j.t0 = t; j.hosts = d.hosts || []; j.int = d.interval_s; } else if (e.kind === "job.end") j.t1 = t; else j.s.push({ t, g: d.gpus || {}, h: d.hosts || {} });
+    }
     m.jobs.add(e.job); if (e.stage) m.stage = e.stage;
     switch (e.kind) {
       case "node.registered": m.nodes.set(d.node, { gpus: d.gpus, health: [{ t, ok: true, checks: [] }] }); break;
@@ -1076,9 +1128,9 @@ function drawStages(o) {
 }
 let view = new URLSearchParams(location.search).get("view"), viewChosen = !!view;
 function setView(v) {
-  view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware"); document.body.classList.toggle("view-materials", v === "materials");
+  view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware"); document.body.classList.toggle("view-materials", v === "materials"); document.body.classList.toggle("view-omnistat", v === "omnistat");
   document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === v));
-  if (M) { stageKey = null; renderAt(); }
+  if (M) { stageKey = null; renderAt(); if (v === "omnistat") drawOmni(); }
 }
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { viewChosen = true; setView(b.dataset.view); });
 $("stagewrap").addEventListener("pointermove", e => {
@@ -1286,10 +1338,134 @@ function unpack(list) {
   const out = [];
   for (const e of list) {
     if (e.kind === "packed") for (const r of e.data.rows) out.push({ ts: r[0], source: r[1], kind: e.data.kind, job: null, stage: null, data: Object.fromEntries(e.data.fields.map((f, i) => [f, r[i + 2]]).filter(x => x[1] != null)) });
-    else { if (e.data?.cells) e.data = { gpus: Object.fromEntries(Object.entries(e.data.cells).map(([k, v]) => [k, Object.fromEntries(e.data.fields.map((f, i) => [f, v[i]]).filter(x => x[1] != null))])) }; out.push(e); }
+    else { if (e.data?.cells) e.data = { hosts: e.data.hosts, gpus: Object.fromEntries(Object.entries(e.data.cells).map(([k, v]) => [k, Object.fromEntries(e.data.fields.map((f, i) => [f, v[i]]).filter(x => x[1] != null))])) }; out.push(e); }
   }
   return out.sort((a, b) => a.ts - b.ts);
 }
+// ---------- Omnistat view: one job's GPU readings, chosen from a list filtered by job type
+const OM = [["util", "GPU utilization", "%"], ["mem", "GPU memory used", "%"], ["power", "GPU power", "W"], ["temp", "GPU temperature", "\u00B0C"]];
+const OH = [["cpu", "Host CPU utilization", "%", "cpu"], ["hmem", "Host memory used", "%", "mem"]];
+const OAPP = { "pw.x": "QE", lmp: "LAMMPS", python: "Python", python3: "Python" }, OHK = /^(sleep|bash|sh|srun|git|lmod|timeout|stat|uname|task_prolog\.sh|rocm-smi|omnistat.*)$/;
+// a job's application is its longest-lived command that is not shell housekeeping
+const oApp = j => { const c = Object.entries(j.cmd || {}).filter(([k]) => !OHK.test(k)).sort((a, b) => b[1] - a[1])[0]; return c ? OAPP[c[0]] || c[0] : ""; };
+const OCOL = [["id", "Job"], ["stage", "Type"], ["app", "App"], ["branch", "Branch"], ["nodes", "Nodes"], ["dur", "Duration"], ["util", "Util"], ["memPk", "Max mem"], ["cpu", "Util"], ["hmPk", "Max mem"]];
+let oSel = new URLSearchParams(location.search).get("ojob"), oType = "all", oSorts = (new URLSearchParams(location.search).get("osort") || "dur:-1").split(",").slice(0, 2).map(x => [x.split(":")[0], +x.split(":")[1] || -1]), oHeat = "util", oHHeat = "cpu", oTop = false, oKey = null, oSeries = null;
+const oDur = s => s >= 3600 ? `${Math.floor(s / 3600)}:${p2(Math.floor(s % 3600 / 60))}:${p2(Math.round(s % 60))}` : `${Math.floor(s / 60)}:${p2(Math.round(s % 60))}`;
+function oStat(j) {
+  if (j.st && j.st.n === j.s.length) return j.st;
+  const cells = new Set(), S = M.omniStep; let u = 0, un = 0, memPk = 0, tPk = 0, wh = 0, w = 0, prev = 0, cpu = 0, cn = 0, hmPk = 0;
+  j.s.forEach((o, i) => {
+    let sum = 0; for (const k in o.g) { const c = o.g[k]; cells.add(k); if (c.util != null) { u += c.util; un++; } memPk = Math.max(memPk, c.mem || 0); tPk = Math.max(tPk, c.temp || 0); sum += c.power || 0; }
+    for (const n in o.h) { const c = o.h[n]; if (c.cpu != null) { cpu += c.cpu; cn++; } hmPk = Math.max(hmPk, c.mem || 0); }
+    if (i) wh += prev * Math.min(3 * S, o.t - j.s[i - 1].t) / 3600; prev = sum; w += sum;
+  });
+  if (j.pk) { memPk = Math.max(memPk, j.pk.gpu_mem || 0); hmPk = Math.max(hmPk, j.pk.host_mem || 0); }
+  const a = j.t0 ?? j.s[0].t, b = j.t1 ?? j.s[j.s.length - 1].t, util = un ? u / un : 0;
+  return j.st = { n: j.s.length, gpus: cells.size, cells: [...cells].sort((x, y) => x.localeCompare(y, undefined, { numeric: true })), nodes: j.hosts.length || new Set([...cells].map(k => k.split("/")[0])).size,
+                  a, dur: Math.max(0, b - a), util, idle: util, memPk, tPk, kwh: wh / 1000, kw: j.s.length ? w / j.s.length / 1000 : 0, running: j.t1 == null, host: cn > 0, cpu: cn ? cpu / cn : 0, hmPk };
+}
+function drawOmni() {
+  const all = [...M.ojobs.values()].filter(j => j.s.length), branch = new Map((M.camp?.subs || []).flatMap(s => s.jobs.map(id => [String(id), s.branch])));
+  const types = [...new Set(all.map(j => j.stage || "other"))].sort(), list = all.filter(j => oType === "all" || (j.stage || "other") === oType);
+  const key = [events.length, oSel, oType, oSorts, oHeat, oHHeat, $("ojob").clientWidth].join("/");
+  if (key === oKey) return; oKey = key;
+  // sorts compare the values as displayed, so a second column orders the rows that tie on the first
+  const val = (j, k) => k === "id" ? +j.id || j.id : k === "stage" ? j.stage || "" : k === "app" ? oApp(j) : k === "branch" ? branch.get(j.id) || "" : k === "kwh" ? +oStat(j).kwh.toFixed(oStat(j).kwh >= 10 ? 0 : 1) : Math.round(oStat(j)[k]);
+  const cmp = (a, b, [k, dir]) => { const x = val(a, k), y = val(b, k); return dir * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })); };
+  list.sort((a, b) => oSorts.reduce((r, s) => r || cmp(a, b, s), 0) || a.id.localeCompare(b.id));
+  if (!list.some(j => j.id === oSel)) oSel = list[0]?.id;
+  $("oj-n").textContent = `${list.length} of ${all.length} jobs` + (M.ojobs.size > all.length ? ` \u00B7 ${M.ojobs.size - all.length} more have no samples` : "");
+  $("oj-type").innerHTML = [["all", `All ${all.length}`], ...types.map(t => [t, `${t} ${all.filter(j => (j.stage || "other") === t).length}`])].map(([k, l]) => `<button data-k="${esc(k)}" class="${k === oType ? "on" : ""}">${esc(l)}</button>`).join("");
+  const arrow = k => { const i = oSorts.findIndex(s => s[0] === k); return i < 0 ? "" : `<svg class="sarr" viewBox="0 0 8 8" width="8" height="8"><path d="${oSorts[i][1] < 0 ? "M1 2.5h6L4 6.5z" : "M1 5.5h6L4 1.5z"}"/></svg>` + (oSorts.length > 1 ? `<sup>${i + 1}</sup>` : ""); };
+  $("oj-list").innerHTML = `<table class="oj"><thead><tr class="grp"><th colspan="6"></th><th colspan="2"><i class="sw"></i>GPU</th><th colspan="2"><i class="sw host"></i>Host CPU</th></tr><tr>${OCOL.map(([k, h]) => `<th data-sort="${k}" class="${oSorts.some(s => s[0] === k) ? "by" : ""}" title="${{ util: "Mean GPU utilization", memPk: "Highest GPU memory used at any point in the job", cpu: "Mean host CPU utilization", hmPk: "Highest host memory used at any point in the job" }[k] || h} \u00B7 click to sort, shift-click to add a second sort">${h}${arrow(k)}</th>`).join("")}</tr></thead><tbody>` + list.map(j => { const st = oStat(j);
+    return `<tr data-job="${esc(j.id)}" class="${j.id === oSel ? "on" : ""}"><td>${esc(j.id)}</td><td>${esc(j.stage || "\u2013")}</td><td>${esc(oApp(j) || "\u2013")}</td><td>${esc(branch.get(j.id) || "\u2013")}</td><td>${st.nodes}</td><td>${oDur(st.dur)}</td><td class="g">${st.util.toFixed(0)} %</td><td>${st.memPk.toFixed(0)} %</td><td class="g">${st.host ? st.cpu.toFixed(0) + " %" : "\u2013"}</td><td>${st.host ? st.hmPk.toFixed(0) + " %" : "\u2013"}</td></tr>`; }).join("") + `</tbody></table>`;
+  if (oTop) $("oj-list").scrollTop = 0; else $("oj-list").querySelector("tr.on")?.scrollIntoView({ block: "nearest" }); oTop = false;
+  const j = M.ojobs.get(oSel); if (!j) return;
+  const st = oStat(j), tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+  const fact = (l, v, c = "") => `<div class="${c}"><span>${l}</span><b>${v}</b></div>`;
+  $("oj-head").innerHTML = fact("Job", esc(j.id)) + fact("Duration", st.running ? "running" : oDur(st.dur)) + fact("Type", esc(j.stage || "\u2013")) + (oApp(j) ? fact("App", esc(oApp(j))) : "") + (branch.get(j.id) ? fact("Branch", esc(branch.get(j.id))) : "") +
+    fact("Nodes \u00B7 GPUs", `${st.nodes} \u00B7 ${st.gpus}`) + fact("Start (elapsed)", clockOf(st.a).replace(" elapsed", ""));
+  $("oj-tiles").innerHTML = tile(st.util.toFixed(0) + " %", "mean GPU util") + tile(st.memPk.toFixed(1) + " %", "max GPU memory") + tile((st.kwh >= 10 ? st.kwh.toFixed(0) : st.kwh.toFixed(2)) + " kWh", "GPU energy") + tile(st.kw.toFixed(1) + " kW", "mean GPU power") + tile(st.tPk.toFixed(0) + " \u00B0C", "max GPU temp") + (st.host ? tile(st.cpu.toFixed(0) + " %", "mean host CPU util") + tile(st.hmPk.toFixed(0) + " %", "max host memory") : "");
+  // per metric: mean, lowest and highest GPU at each sample
+  const W = Math.max(260, ($("oj-plots").clientWidth - 18) / 2), H = 150, L = 36, R = 8, Tp = 22, B = 20, t0 = j.s[0].t, t1 = Math.max(t0 + 1, j.s[j.s.length - 1].t), x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+  oSeries = { j, x, t0, t1, W, L, R, m: {} };
+  $("oj-plots").innerHTML = [...OM, ...(st.host ? OH : [])].map(([k, name, unit, hk]) => {
+    const pts = j.s.map(o => { const v = Object.values(hk ? o.h : o.g).map(c => c[hk || k]).filter(v => v != null); return v.length ? [o.t, v.reduce((a, b) => a + b) / v.length, Math.min(...v), Math.max(...v)] : null; }).filter(Boolean);
+    oSeries.m[k] = pts; if (!pts.length) return `<svg viewBox="0 0 ${W} ${H}" height="${H}"><text class="ttl" x="${L}" y="12">${name}</text><text x="${L}" y="${H / 2}">not in this job's samples</text></svg>`;
+    const hi = Math.max(...pts.map(p => p[3])), lo = k === "temp" ? Math.floor(Math.min(...pts.map(p => p[2])) / 5) * 5 : 0, top = k === "util" || k === "cpu" && hi <= 100 ? 100 : nice(hi, lo), y = v => Tp + (1 - (v - lo) / (top - lo || 1)) * (H - Tp - B);
+    const ticks = [lo, (lo + top) / 2, top], span = t1 - t0, stepT = [10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400].find(q => span / q <= Math.max(2, Math.floor((W - L - R) / 90))) || 28800;
+    return `<svg viewBox="0 0 ${W} ${H}" height="${H}" data-m="${k}" class="${hk ? "host" : ""}"><text class="ttl" x="${L}" y="12">${name}</text><text x="${L + name.length * 6.6 + 8}" y="12">${unit} \u00B7 mean and range of ${hk ? st.nodes + " node" + (st.nodes > 1 ? "s" : "") : st.gpus + " GPUs"}</text>` +
+      ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`).join("") +
+      Array.from({ length: Math.floor(span / stepT) + 1 }, (_, i) => `<text x="${x(t0 + i * stepT)}" y="${H - 5}" text-anchor="${!i ? "start" : span - i * stepT < stepT / 4 ? "end" : "middle"}">${oDur(i * stepT)}</text>`).join("") +
+      `<path class="band" d="M${pts.map(p => `${x(p[0]).toFixed(1)},${y(p[3]).toFixed(1)}`).join("L")}L${pts.slice().reverse().map(p => `${x(p[0]).toFixed(1)},${y(p[2]).toFixed(1)}`).join("L")}Z"/>` +
+      `<path class="mean" d="M${pts.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("L")}"/><line class="cross" y1="${Tp}" y2="${H - B}"/></svg>`;
+  }).join("");
+  // one row per GPU, one column per sample
+  $("oj-heat-tabs").innerHTML = OM.map(([k, name]) => `<button data-k="${k}" class="${k === oHeat ? "on" : ""}">${name.replace("GPU ", "")}</button>`).join("");
+  const css = getComputedStyle(document.body), nodes = [...new Set(st.cells.map(r => r.split("/")[0]))];
+  // paints one row per series and one column per sample
+  const paint = (box, rows, get, vlo, vhi, label, hue = "--accent") => {
+    const cv = box.querySelector("canvas"), cw = box.clientWidth, rh = Math.max(2, Math.min(14, Math.floor(300 / rows.length))), ch = rows.length * rh, hl = 64, dpr = devicePixelRatio || 1;
+    cv.width = cw * dpr; cv.height = (ch + 4) * dpr; cv.style.width = cw + "px"; cv.style.height = ch + 4 + "px";
+    const c = cv.getContext("2d"), rgb = v => { c.fillStyle = css.getPropertyValue(v).trim(); c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }, c0 = rgb("--wash"), c1 = rgb(hue);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, cw, ch + 4);
+    const cwid = (cw - hl) / j.s.length;
+    j.s.forEach((o, i) => rows.forEach((r, k) => { const v = get(o, r); if (v == null) return; const f = Math.max(0, Math.min(1, (v - vlo) / (vhi - vlo)));
+      c.fillStyle = `rgb(${c0.map((a, q) => Math.round(a + (c1[q] - a) * f)).slice(0, 3).join(",")})`; c.fillRect(hl + i * cwid, k * rh, Math.ceil(cwid), rh - (rh > 4 ? 1 : 0)); }));
+    c.fillStyle = css.getPropertyValue("--text2").trim(); c.font = "11px system-ui, sans-serif"; c.textBaseline = "middle";
+    label(c, rh);
+    return { rows, rh, hl, cwid };
+  };
+  const range = (vals, zero, full) => { const lo = zero ? 0 : Math.min(...vals); return [lo, full ? 100 : Math.max(...vals, lo + 1)]; };
+  const rows = st.cells, gv = j.s.flatMap(o => rows.map(r => o.g[r]?.[oHeat])).filter(v => v != null), [vlo, vhi] = range(gv, oHeat === "util" || oHeat === "mem", oHeat === "util");
+  const unit = OM.find(m => m[0] === oHeat)[2], per = rows.length / nodes.length;
+  oSeries.heat = { ...paint($("oj-heat"), rows, (o, r) => o.g[r]?.[oHeat], vlo, vhi, (c, rh) => { const every = Math.ceil(13 / (per * rh)); nodes.forEach((n, i) => { if (i % every === 0) c.fillText(n, 0, (i + 0.5) * per * rh); }); }), unit };
+  $("oj-heat-legend").innerHTML = `<span>${+vlo.toFixed(1)} ${unit}<i class="ograd"></i>${+vhi.toFixed(1)} ${unit}</span><span>${rows.length} GPUs on ${nodes.length} node${nodes.length > 1 ? "s" : ""}, grouped by node</span>`;
+  $("oj-hwrap").hidden = !st.host;
+  if (st.host) {
+    const hn = [...new Set(j.s.flatMap(o => Object.keys(o.h)))].sort((x, y) => x.localeCompare(y, undefined, { numeric: true })), hk = OH.find(m => m[0] === oHHeat)[3];
+    const hv = j.s.flatMap(o => hn.map(n => o.h[n]?.[hk])).filter(v => v != null), [hlo, hhi] = range(hv, true, oHHeat === "cpu" && Math.max(...hv) <= 100);
+    $("oj-hheat-tabs").innerHTML = OH.map(([k, name]) => `<button data-k="${k}" class="${k === oHHeat ? "on" : ""}">${name.replace("Host ", "").replace("CPU ", "")}</button>`).join("");
+    oSeries.hheat = { ...paint($("oj-hheat"), hn, (o, n) => o.h[n]?.[hk], hlo, hhi, (c, rh) => { const every = Math.ceil(13 / rh); hn.forEach((n, i) => { if (i % every === 0) c.fillText(n, 0, (i + 0.5) * rh); }); }, "--cpu"), hk };
+    $("oj-hheat-legend").innerHTML = `<span>${+hlo.toFixed(1)} %<i class="ograd host"></i>${+hhi.toFixed(1)} %</span><span>${hn.length} node${hn.length > 1 ? "s" : ""}, all cores together</span>`;
+  }
+  $("oj-foot").textContent = (j.int ? `Omnistat sampled this job every ${j.int} s. ` : "") + (M.omniStep > (j.int || 0) ? `Plots and heatmaps show ${M.omniStep} s averages; max memory is the highest single sample.` : "");
+
+}
+const nice = (hi, lo) => { const span = hi - lo || 1, p = 10 ** Math.floor(Math.log10(span)), f = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(f => f * p >= span); return lo + f * p; };
+const clockOf = t => { const s = Math.max(0, t - M.t0); return `${Math.floor(s / 3600)}:${p2(Math.floor(s % 3600 / 60))}:${p2(Math.floor(s % 60))} elapsed`; };
+$("oj-type").onclick = e => { const k = e.target.dataset.k; if (k) { oType = k; oSel = null; drawOmni(); } };
+$("oj-heat-tabs").onclick = e => { const k = e.target.dataset.k; if (k) { oHeat = k; drawOmni(); } };
+$("oj-hheat-tabs").onclick = e => { const k = e.target.dataset.k; if (k) { oHHeat = k; drawOmni(); } };
+$("oj-hheat").addEventListener("pointermove", e => {
+  const o = oSeries, h = o?.hheat; if (!h) return;
+  const r = $("oj-hheat").getBoundingClientRect(), s = o.j.s[Math.floor((e.clientX - r.left - h.hl) / h.cwid)], node = h.rows[Math.floor((e.clientY - r.top) / h.rh)];
+  if (!s || !node) return tip();
+  const v = s.h[node]?.[h.hk];
+  tip(e, `<b>${esc(node)}</b><br>${oDur(s.t - o.t0)} into the job<br>${v == null ? "no sample" : +v.toFixed(1) + " %"}`);
+});
+$("oj-hheat").addEventListener("pointerleave", () => tip());
+$("oj-list").onclick = e => { const h = e.target.closest("[data-sort]"), r = e.target.closest("[data-job]");
+  if (h) { const k = h.dataset.sort, cur = oSorts.find(s => s[0] === k), fresh = [k, ["id", "stage", "app", "branch"].includes(k) ? 1 : -1];
+    if (cur) cur[1] = -cur[1]; else if (e.shiftKey) oSorts = [oSorts[0], fresh]; else oSorts = [fresh];
+    oTop = true; drawOmni(); } else if (r) { oSel = r.dataset.job; drawOmni(); } };
+$("oj-plots").addEventListener("pointermove", e => {
+  const svg = e.target.closest("svg"), o = oSeries; if (!svg || !o) return;
+  const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * o.W, t = o.t0 + (px - o.L) / (o.W - o.L - o.R) * (o.t1 - o.t0);
+  const i = o.j.s.reduce((b, s, k) => Math.abs(s.t - t) < Math.abs(o.j.s[b].t - t) ? k : b, 0), at = o.j.s[i].t;
+  $("oj-plots").querySelectorAll(".cross").forEach(l => { l.setAttribute("x1", o.x(at)); l.setAttribute("x2", o.x(at)); l.style.display = "block"; });
+  tip(e, `<b>${oDur(at - o.t0)} into the job</b>` + [...OM, ...OH].map(([k, name, unit]) => { const p = (o.m[k] || []).find(p => p[0] === at); return p ? `<br>${name}: ${p[1].toFixed(1)} ${unit} (${+p[2].toFixed(1)} to ${+p[3].toFixed(1)})` : ""; }).join(""));
+});
+$("oj-plots").addEventListener("pointerleave", () => { tip(); $("oj-plots").querySelectorAll(".cross").forEach(l => l.style.display = "none"); });
+$("oj-heat").addEventListener("pointermove", e => {
+  const o = oSeries, h = o?.heat; if (!h) return;
+  const r = $("oj-heat").getBoundingClientRect(), i = Math.floor((e.clientX - r.left - h.hl) / h.cwid), k = Math.floor((e.clientY - r.top) / h.rh), s = o.j.s[i], cell = h.rows[k];
+  if (!s || !cell) return tip();
+  const [node, gpu] = cell.split("/"), v = s.g[cell]?.[oHeat];
+  tip(e, `<b>${esc(node)} \u00B7 GPU ${esc(gpu)}</b><br>${oDur(s.t - o.t0)} into the job<br>${v == null ? "no sample" : +v.toFixed(1) + " " + h.unit}`);
+});
+$("oj-heat").addEventListener("pointerleave", () => tip());
+
 // Optional Materials page: data/<campaign>-materials.json and materials-tab.js next to the page.
 let materials = null;
 async function loadMaterials() {
@@ -1334,7 +1510,7 @@ function jobEvents() {
 }
 function refresh() {
   const first = !M, shape = M && M.nodeNames.length + "/" + M.cellPool.size + "/" + (M.gh.size > 0) + "/" + (M.omni.length > 0);
-  M = build(jobEvents()); curPlan = null; if (staticData) M.ended = true; setSpeeds();
+  M = build(jobEvents()); curPlan = null; $("otab").hidden = ![...M.ojobs.values()].some(j => j.s.length); $("htab").hidden = !$("otab").hidden; if (view === "omnistat") drawOmni(); if (staticData) M.ended = true; setSpeeds();
   G.left = M.camp ? 126 : 76;
   document.body.classList.remove("empty");
   $("name").textContent = campaign;
@@ -1425,7 +1601,7 @@ function tip(e, html) {
   t.style.left = Math.min(innerWidth - r.width - 8, e.clientX + 12) + "px";
   t.style.top = Math.max(8, e.clientY - r.height - 12) + "px";
 }
-addEventListener("resize", () => { if (M) { drawTimeline(); renderAt(); } });
+addEventListener("resize", () => { if (M) { drawTimeline(); renderAt(); if (view === "omnistat") drawOmni(); } });
 document.body.classList.add("empty");
 // ?t=<seconds> opens paused at that point in the campaign
 const startAt = new URLSearchParams(location.search).get("t");
