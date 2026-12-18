@@ -1544,6 +1544,7 @@ function refresh() {
   $("name").textContent = campaign;
   $("sub").textContent = `${M.stage && (jobShown || jobList.length < 2) ? "Stage " + M.stage + " · " : ""}${jobList.length > 1 ? "" : "Slurm job " + [...M.jobs].filter(Boolean).filter((j, _, all) => j !== "local" || all.length === 1).join(", ")}`;
   $("sub2").textContent = ` · ${M.nodeNames.length} nodes · ${M.totalGpus} GPUs`;
+  document.querySelector('[data-view="job"]').textContent = M.campView ? "Jobs" : "Job";
   if (M.campView) { $("sub").textContent = `${M.camp.branches.size} hypothesis branches · ${M.camp.stages.length} stages · ${new Set(M.camp.subs.flatMap(s => s.jobs)).size} Slurm jobs`; $("sub2").textContent = ""; }
   if (!$("pick").options.length) $("pick").innerHTML = `<option>${esc(campaign)}</option>`;
   $("pick").value = campaign;
