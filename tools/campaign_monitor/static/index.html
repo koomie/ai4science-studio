@@ -221,7 +221,7 @@ body.empty #empty { display: grid; }
 #hview { display: grid; grid-template-columns: 420px minmax(0, 1fr) 430px; gap: 12px; min-height: 0; }
 body:not(.view-hardware) #hview, body.view-hardware main { display: none; }
 #mview { min-height: 0; min-width: 0; overflow: hidden; }
-#oview { display: grid; grid-template-columns: 690px minmax(0, 1fr); gap: 12px; min-height: 0; min-width: 0; }
+#oview { display: grid; grid-template-columns: fit-content(820px) minmax(0, 1fr); gap: 12px; min-height: 0; min-width: 0; }
 body:not(.view-omnistat) #oview, body.view-omnistat main, body.view-omnistat #timeline, body.empty #oview { display: none; }
 #oview > .card { display: flex; flex-direction: column; min-height: 0; }
 #ojob { overflow: auto; }
@@ -229,6 +229,7 @@ body:not(.view-omnistat) #oview, body.view-omnistat main, body.view-omnistat #ti
 .ofil .seg { flex-wrap: wrap; }
 table.oj { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 table.oj .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); margin-right: 5px; } table.oj .sw.host { background: var(--cpu); }
+#oj-list { overflow-x: hidden; scrollbar-gutter: stable; padding-right: 14px; margin-right: -8px; }
 table.oj thead { position: sticky; top: 0; background: var(--surface); }
 table.oj tr.grp th { text-align: center; cursor: default; padding-bottom: 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; } table.oj tr.grp th + th, table.oj td.g, table.oj tr:not(.grp) th:nth-child(7), table.oj tr:not(.grp) th:nth-child(9) { border-left: 1px solid var(--grid); }
 table.oj th { background: var(--surface); white-space: nowrap; text-align: right; font-weight: 600; color: var(--text2); padding: 0 6px 6px; }
@@ -238,6 +239,7 @@ table.oj td:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, mono
 table.oj tr { cursor: pointer; } table.oj tbody tr:hover { background: var(--wash); }
 table.oj tr.on { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .ohead { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-bottom: 14px; } .ohead div { display: flex; flex-direction: column; gap: 4px; }
+#oj-link { border: 0; background: none; padding: 0 3px; margin-left: 4px; height: 14px; line-height: 0; color: var(--text2); cursor: pointer; vertical-align: -1px; border-radius: 4px; } #oj-link:hover { color: var(--text); background: var(--wash); } #oj-link.ok { color: var(--accent); }
 .ohead span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text2); } .ohead b { font-size: 17px; font-weight: 600; line-height: 1.1; }
 table.oj th.by { color: var(--text); } table.oj th { cursor: pointer; } .ohint { font-size: 11.5px; margin: 0 0 6px; } .sarr { margin-left: 3px; fill: currentColor; } table.oj th sup { font-size: 9px; margin-left: 1px; } table.oj th { user-select: none; }
 #oj-plots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 12px 0 14px; }
@@ -248,7 +250,7 @@ table.oj th.by { color: var(--text); } table.oj th { cursor: pointer; } .ohint {
 #oj-plots .mean { fill: none; stroke: var(--series); stroke-width: 1.6; stroke-linejoin: round; }
 #oj-plots .grid { stroke: var(--grid); } #oj-plots .cross { stroke: var(--text2); stroke-dasharray: 2 3; display: none; }
 #oj-heat, #oj-hheat { position: relative; } #oj-heat canvas, #oj-hheat canvas { display: block; } #oj-hwrap { margin-top: 14px; } .ofoot { font-size: 11.5px; margin-top: 12px; }
-#oj-tiles { flex-wrap: nowrap; gap: 8px; } #oj-tiles .tile { padding: 8px 12px; min-width: 0; } #oj-tiles .tile span, #oj-tiles .tile b { white-space: nowrap; } #oj-tiles .tile b { font-size: 20px; }
+#oj-tiles { gap: 8px; } #oj-tiles .tile { padding: 8px 11px; min-width: 0; } #oj-tiles .tile span, #oj-tiles .tile b { white-space: nowrap; } #oj-tiles .tile b { font-size: 20px; }
 .ograd.host { background: linear-gradient(90deg, var(--wash), var(--cpu)) !important; }
 .ograd { display: inline-block; width: 110px; height: 9px; border-radius: 2px; margin: 0 6px; background: linear-gradient(90deg, var(--wash), var(--accent)); vertical-align: -1px; }
 body:not(.view-materials) #mview, body.view-materials main, body.empty #mview { display: none; }
@@ -322,7 +324,7 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 @media (max-width: 1500px) { body.campview .stat.jobonly { display: none; } }
 .stat span { white-space: nowrap; }
 .rolechip.t-llm { --tc: #1c6fc9; }
-#grid.camp { display: block; overflow-y: auto; }
+#grid.camp { display: block; overflow-y: auto; padding-right: 20px; margin-right: -8px; }
 #grid.camp h3 { font-size: 12px; font-weight: 600; margin: 18px 0 8px; }
 #grid.camp h3:first-child { margin-top: 0; }
 .acct.subs td:nth-child(2), .acct.subs td:nth-child(5), .acct.subs th:nth-child(2), .acct.subs th:nth-child(5) { text-align: left; }
@@ -1128,6 +1130,7 @@ function drawStages(o) {
 }
 let view = new URLSearchParams(location.search).get("view"), viewChosen = !!view;
 function setView(v) {
+  if (v !== "omnistat" && new URLSearchParams(location.search).has("ojob")) { const u = new URL(location); u.searchParams.delete("ojob"); u.searchParams.set("view", v); history.replaceState(null, "", u); }
   view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware"); document.body.classList.toggle("view-materials", v === "materials"); document.body.classList.toggle("view-omnistat", v === "omnistat");
   document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === v));
   if (M) { stageKey = null; renderAt(); if (v === "omnistat") drawOmni(); }
@@ -1345,7 +1348,7 @@ function unpack(list) {
 // ---------- Omnistat view: one job's GPU readings, chosen from a list filtered by job type
 const OM = [["util", "GPU utilization", "%"], ["mem", "GPU memory used", "%"], ["power", "GPU power", "W"], ["temp", "GPU temperature", "\u00B0C"]];
 const OH = [["cpu", "Host CPU utilization", "%", "cpu"], ["hmem", "Host memory used", "%", "mem"]];
-const OAPP = { "pw.x": "QE", lmp: "LAMMPS", python: "Python", python3: "Python" }, OHK = /^(sleep|bash|sh|srun|git|lmod|timeout|stat|uname|task_prolog\.sh|rocm-smi|omnistat.*)$/;
+const OAPP = { "pw.x": "QE", lmp: "LAMMPS", python: "Python", python3: "Python" }, OHK = /^(sleep|bash|sh|srun|git|lmod|timeout|stat|uname|task_prolog\.sh|rocm-smi|omnistat.*|date|tee|curl|sed|grep|mkdir|id|env|rm|cut|touch|cat|scontrol|dirname|head|mktemp|realpath|conda)$/;
 // a job's application is its longest-lived command that is not shell housekeeping
 const oApp = j => { const c = Object.entries(j.cmd || {}).filter(([k]) => !OHK.test(k)).sort((a, b) => b[1] - a[1])[0]; return c ? OAPP[c[0]] || c[0] : ""; };
 const OCOL = [["id", "Job"], ["stage", "Type"], ["app", "App"], ["branch", "Branch"], ["nodes", "Nodes"], ["dur", "Duration"], ["util", "Util"], ["memPk", "Max mem"], ["cpu", "Util"], ["hmPk", "Max mem"]];
@@ -1383,9 +1386,11 @@ function drawOmni() {
   const j = M.ojobs.get(oSel); if (!j) return;
   const st = oStat(j), tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
   const fact = (l, v, c = "") => `<div class="${c}"><span>${l}</span><b>${v}</b></div>`;
-  $("oj-head").innerHTML = fact("Job", esc(j.id)) + fact("Duration", st.running ? "running" : oDur(st.dur)) + fact("Type", esc(j.stage || "\u2013")) + (oApp(j) ? fact("App", esc(oApp(j))) : "") + (branch.get(j.id) ? fact("Branch", esc(branch.get(j.id))) : "") +
+  // the address bar always names the open job, so the page link can be shared
+  const url = new URL(location); url.searchParams.set("view", "omnistat"); url.searchParams.set("ojob", j.id); url.searchParams.set("osort", oSorts.map(x => x.join(":")).join(",")); history.replaceState(null, "", url);
+  $("oj-head").innerHTML = fact("Job", esc(j.id) + `<button id="oj-link" title="Copy a link to this job"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2L7.6 4.200M9.5 6.500a3 3 0 0 0-4.200 0L3 8.800a3 3 0 0 0 4.200 4.200l1.200-1.200" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"/></svg></button>`) + fact("Duration", st.running ? "running" : oDur(st.dur)) + fact("Type", esc(j.stage || "\u2013")) + (oApp(j) ? fact("App", esc(oApp(j))) : "") + (branch.get(j.id) ? fact("Branch", esc(branch.get(j.id))) : "") +
     fact("Nodes \u00B7 GPUs", `${st.nodes} \u00B7 ${st.gpus}`) + fact("Start (elapsed)", clockOf(st.a).replace(" elapsed", ""));
-  $("oj-tiles").innerHTML = tile(st.util.toFixed(0) + " %", "mean GPU util") + tile(st.memPk.toFixed(1) + " %", "max GPU memory") + tile((st.kwh >= 10 ? st.kwh.toFixed(0) : st.kwh.toFixed(2)) + " kWh", "GPU energy") + tile(st.kw.toFixed(1) + " kW", "mean GPU power") + tile(st.tPk.toFixed(0) + " \u00B0C", "max GPU temp") + (st.host ? tile(st.cpu.toFixed(0) + " %", "mean host CPU util") + tile(st.hmPk.toFixed(0) + " %", "max host memory") : "");
+  $("oj-tiles").innerHTML = tile(st.util.toFixed(0) + " %", "mean GPU util") + tile(st.memPk.toFixed(1) + " %", "max GPU mem") + tile((st.kwh >= 10 ? st.kwh.toFixed(0) : st.kwh.toFixed(2)) + " kWh", "GPU energy") + tile(st.kw.toFixed(1) + " kW", "mean GPU power") + tile(st.tPk.toFixed(0) + " \u00B0C", "max GPU temp") + (st.host ? tile(st.cpu.toFixed(0) + " %", "mean CPU util") + tile(st.hmPk.toFixed(0) + " %", "max host mem") : "");
   // per metric: mean, lowest and highest GPU at each sample
   const W = Math.max(260, ($("oj-plots").clientWidth - 18) / 2), H = 150, L = 36, R = 8, Tp = 22, B = 20, t0 = j.s[0].t, t1 = Math.max(t0 + 1, j.s[j.s.length - 1].t), x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
   oSeries = { j, x, t0, t1, W, L, R, m: {} };
@@ -1435,6 +1440,7 @@ function drawOmni() {
 const nice = (hi, lo) => { const span = hi - lo || 1, p = 10 ** Math.floor(Math.log10(span)), f = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(f => f * p >= span); return lo + f * p; };
 const clockOf = t => { const s = Math.max(0, t - M.t0); return `${Math.floor(s / 3600)}:${p2(Math.floor(s % 3600 / 60))}:${p2(Math.floor(s % 60))} elapsed`; };
 $("oj-type").onclick = e => { const k = e.target.dataset.k; if (k) { oType = k; oSel = null; drawOmni(); } };
+$("oj-head").onclick = e => { const b = e.target.closest("#oj-link"); if (!b) return; navigator.clipboard?.writeText(location.href).then(() => { b.classList.add("ok"); b.title = "Link copied"; }); };
 $("oj-heat-tabs").onclick = e => { const k = e.target.dataset.k; if (k) { oHeat = k; drawOmni(); } };
 $("oj-hheat-tabs").onclick = e => { const k = e.target.dataset.k; if (k) { oHHeat = k; drawOmni(); } };
 $("oj-hheat").addEventListener("pointermove", e => {
