@@ -239,7 +239,7 @@ table.oj td:first-child { font-family: ui-monospace, SFMono-Regular, Menlo, mono
 table.oj tr { cursor: pointer; } table.oj tbody tr:hover { background: var(--wash); }
 table.oj tr.on { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .ohead { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; margin-bottom: 14px; } .ohead div { display: flex; flex-direction: column; gap: 4px; }
-#oj-link { border: 0; background: none; padding: 0 3px; margin-left: 4px; height: 14px; line-height: 0; color: var(--text2); cursor: pointer; vertical-align: -1px; border-radius: 4px; } #oj-link:hover { color: var(--text); background: var(--wash); } #oj-link.ok { color: var(--accent); }
+a.jl { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; } a.jl:hover { color: var(--accent); }
 .ohead span { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text2); } .ohead b { font-size: 17px; font-weight: 600; line-height: 1.1; }
 table.oj th.by { color: var(--text); } table.oj th { cursor: pointer; } .ohint { font-size: 11.5px; margin: 0 0 6px; } .sarr { margin-left: 3px; fill: currentColor; } table.oj th sup { font-size: 9px; margin-left: 1px; } table.oj th { user-select: none; }
 #oj-plots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 12px 0 14px; }
@@ -787,7 +787,7 @@ function campGrid(ca) {
     `<h3>Slurm jobs by stage</h3>` + (jrows ? `<table class="acct"><tr><th>Stage</th><th>Branches</th><th>Slurm jobs</th><th>Running</th><th>Completed</th><th>Failed</th><th>Node-hours used</th><th title="Node-hours the coordinator budgeted for the submissions (nodes × time limit)">Requested</th><th>Mean run</th><th>Mean queue wait</th></tr>${jrows}</table><div class="note">Running, completed and failed count branches. Each branch submits one or more Slurm jobs per stage.</div>` : `<div class="muted">Nothing submitted to Slurm yet at this point.</div>`);
   const state = (su, re) => !re ? `${badge("running")}running` : re.end === "completed" ? `${badge("done")}completed` : `${badge("failed")}${esc(re.end || "failed")}`;
   const srows = ca.subs.map(su => { const re = ca.recs.find(r => r.stage === su.stage && r.branch === su.branch && r.t >= su.t && r.jobs.some(j => su.jobs.includes(j)));
-    return `<tr><td>${esc(su.stage)}</td><td>${esc(su.branch)}</td><td>${mmss(su.t - M.t0)}</td><td>${su.jobs.length > 1 ? `${esc(su.jobs[0])}–${esc(su.jobs[su.jobs.length - 1])} (${su.jobs.length})` : esc(su.jobs[0] ?? "–")}</td><td><span class="cs">${state(su, re)}</span></td><td>${re ? hm(re.run) : mmss(T - su.t)}</td><td>${re ? hm(re.wait) : "–"}</td><td>${re ? re.used.toFixed(2) : "–"}</td></tr>`; }).join("");
+    return `<tr><td>${esc(su.stage)}</td><td>${esc(su.branch)}</td><td>${mmss(su.t - M.t0)}</td><td>${su.jobs.length > 1 ? `${jl(su.jobs[0])}–${jl(su.jobs[su.jobs.length - 1])} (${su.jobs.length})` : jl(su.jobs[0] ?? "–")}</td><td><span class="cs">${state(su, re)}</span></td><td>${re ? hm(re.run) : mmss(T - su.t)}</td><td>${re ? hm(re.wait) : "–"}</td><td>${re ? re.used.toFixed(2) : "–"}</td></tr>`; }).join("");
   const all = html + (srows ? `<h3>Submissions · ${ca.subs.length}</h3><table class="acct subs"><tr><th>Stage</th><th>Branch</th><th>Submitted</th><th>Slurm jobs</th><th>State</th><th>Run time</th><th>Queue wait</th><th>Node-hours used</th></tr>${srows}</table><div class="note">One row per stage submission of a branch. Run time, queue wait and node-hours are the coordinator's record for that submission, written when its jobs end.</div>` : "");
   if (campHtml.grid !== all) { campHtml.grid = all; $("grid").innerHTML = all; }
 }
@@ -1018,7 +1018,7 @@ function renderAt() {
   if (cut !== feedCut) {
     feedCut = cut;
     $("feed").innerHTML = M.feed.slice(Math.max(0, cut - 80), cut).reverse().map(f =>
-      `<div class="ev${f.alert ? " alert" : ""}"><time>${mmss(f.t - M.t0)}</time><div><b>${esc(f.who)}</b> <span class="tag">${esc(f.tag)}${f.tokens ? ` · ${f.tokens} tokens` : ""}</span><div>${esc(f.text)}</div></div></div>`).join("")
+      `<div class="ev${f.alert ? " alert" : ""}"><time>${mmss(f.t - M.t0)}</time><div><b>${jl(f.who)}</b> <span class="tag">${esc(f.tag)}${f.tokens ? ` · ${f.tokens} tokens` : ""}</span><div>${jl(f.text)}</div></div></div>`).join("")
       || `<div class="muted">Nothing yet at this point in the campaign.</div>`;
   }
 }
@@ -1129,6 +1129,7 @@ function drawStages(o) {
   svg.innerHTML = back.join("") + front.join("");
 }
 let view = new URLSearchParams(location.search).get("view"), viewChosen = !!view;
+const jl = s => esc(s).replace(/\b\d{5,}(?:_\d+)?\b/g, id => M.ojobs.get(id)?.s.length ? `<a class="jl" data-ojob="${id}" title="Open in Omnistat" href="?campaign=${encodeURIComponent(campaign)}&view=omnistat&ojob=${id}">${id}</a>` : id);
 function setView(v) {
   if (v !== "omnistat" && new URLSearchParams(location.search).has("ojob")) { const u = new URL(location); u.searchParams.delete("ojob"); u.searchParams.set("view", v); history.replaceState(null, "", u); }
   view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware"); document.body.classList.toggle("view-materials", v === "materials"); document.body.classList.toggle("view-omnistat", v === "omnistat");
@@ -1388,7 +1389,7 @@ function drawOmni() {
   const fact = (l, v, c = "") => `<div class="${c}"><span>${l}</span><b>${v}</b></div>`;
   // the address bar always names the open job, so the page link can be shared
   const url = new URL(location); url.searchParams.set("view", "omnistat"); url.searchParams.set("ojob", j.id); url.searchParams.set("osort", oSorts.map(x => x.join(":")).join(",")); history.replaceState(null, "", url);
-  $("oj-head").innerHTML = fact("Job", esc(j.id) + `<button id="oj-link" title="Copy a link to this job"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2L7.6 4.200M9.5 6.500a3 3 0 0 0-4.200 0L3 8.800a3 3 0 0 0 4.200 4.200l1.200-1.200" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"/></svg></button>`) + fact("Duration", st.running ? "running" : oDur(st.dur)) + fact("Type", esc(j.stage || "\u2013")) + (oApp(j) ? fact("App", esc(oApp(j))) : "") + (branch.get(j.id) ? fact("Branch", esc(branch.get(j.id))) : "") +
+  $("oj-head").innerHTML = fact("Job", esc(j.id)) + fact("Duration", st.running ? "running" : oDur(st.dur)) + fact("Type", esc(j.stage || "\u2013")) + (oApp(j) ? fact("App", esc(oApp(j))) : "") + (branch.get(j.id) ? fact("Branch", esc(branch.get(j.id))) : "") +
     fact("Nodes \u00B7 GPUs", `${st.nodes} \u00B7 ${st.gpus}`) + fact("Start (elapsed)", clockOf(st.a).replace(" elapsed", ""));
   $("oj-tiles").innerHTML = tile(st.util.toFixed(0) + " %", "mean GPU util") + tile(st.memPk.toFixed(1) + " %", "max GPU mem") + tile((st.kwh >= 10 ? st.kwh.toFixed(0) : st.kwh.toFixed(2)) + " kWh", "GPU energy") + tile(st.kw.toFixed(1) + " kW", "mean GPU power") + tile(st.tPk.toFixed(0) + " \u00B0C", "max GPU temp") + (st.host ? tile(st.cpu.toFixed(0) + " %", "mean CPU util") + tile(st.hmPk.toFixed(0) + " %", "max host mem") : "");
   // per metric: mean, lowest and highest GPU at each sample
@@ -1440,7 +1441,9 @@ function drawOmni() {
 const nice = (hi, lo) => { const span = hi - lo || 1, p = 10 ** Math.floor(Math.log10(span)), f = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(f => f * p >= span); return lo + f * p; };
 const clockOf = t => { const s = Math.max(0, t - M.t0); return `${Math.floor(s / 3600)}:${p2(Math.floor(s % 3600 / 60))}:${p2(Math.floor(s % 60))} elapsed`; };
 $("oj-type").onclick = e => { const k = e.target.dataset.k; if (k) { oType = k; oSel = null; drawOmni(); } };
-$("oj-head").onclick = e => { const b = e.target.closest("#oj-link"); if (!b) return; navigator.clipboard?.writeText(location.href).then(() => { b.classList.add("ok"); b.title = "Link copied"; }); };
+document.addEventListener("click", e => { const a = e.target.closest("a.jl"); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); const u = new URL(location); u.searchParams.set("view", view); u.searchParams.delete("ojob");
+  history.replaceState({ y: $("grid").scrollTop }, "", u); history.pushState(null, "", a.href); oSel = a.dataset.ojob; oType = "all"; viewChosen = true; setView("omnistat"); });
+addEventListener("popstate", e => { const q = new URLSearchParams(location.search); if (q.get("ojob")) { oSel = q.get("ojob"); oType = "all"; } setView(q.get("view") || "campaign"); if (e.state?.y) $("grid").scrollTop = e.state.y; });
 $("oj-heat-tabs").onclick = e => { const k = e.target.dataset.k; if (k) { oHeat = k; drawOmni(); } };
 $("oj-hheat-tabs").onclick = e => { const k = e.target.dataset.k; if (k) { oHHeat = k; drawOmni(); } };
 $("oj-hheat").addEventListener("pointermove", e => {
