@@ -32,7 +32,9 @@ h2 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: u
 .muted { color: var(--text2); }
 
 header { display: flex; align-items: center; gap: clamp(12px, 1.1vw, 22px); min-width: 0; }
-header .title span, .stat b { white-space: nowrap; }
+header .title span, header .title b, .stat b { white-space: nowrap; }
+header .brk { display: none; }
+@media (max-width: 1500px) { header { flex-wrap: wrap; row-gap: 8px; } header .brk { display: block; flex-basis: 100%; height: 0; } header #pick { margin-left: auto; } }
 header .title { display: flex; flex-direction: column; min-width: 0; } header .title > * { overflow: hidden; text-overflow: ellipsis; }
 header .home { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-right: -8px; border: 1px solid var(--step); border-radius: 8px; color: var(--text); }
 header .home[hidden] { display: none; } header .home:hover { background: var(--wash); }
@@ -42,7 +44,7 @@ header .title b { font-size: 20px; font-weight: 600; }
 .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--text2); }
 .pill.live i { background: var(--good); }
 .stat { display: flex; flex-direction: column; }
-body.view-campaign .stat.jobonly, body:not(.has-omni) .stat.omni { display: none; }
+body:not(.has-omni) .stat.omni { display: none; }
 .stat span { font-size: 11px; color: var(--text2); }
 .stat b { font-size: 20px; font-weight: 600; }
 .stat b small { font-size: 12px; font-weight: 400; color: var(--text2); }
@@ -321,9 +323,8 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
 .nm2 .hc { height: 14px; border-radius: 2px; }
 .nm2 .hc.na { background: var(--wash); box-shadow: none; }
 .drill { margin-top: 10px; min-height: 52px; }
-body:not(.camp) .campstat, body:not(.camp) #smx, body.camp.nograph #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.view-screening .stat.jobonly, body.view-screening .stat.cycle, body.view-omnistat .stat.jobonly, body.view-omnistat .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
+body:not(.camp) .campstat, body:not(.camp) #smx, body.camp.nograph #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
 body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
-@media (max-width: 1500px) { body.campview .stat.jobonly { display: none; } }
 .stat span { white-space: nowrap; }
 .rolechip.t-llm { --tc: #1c6fc9; }
 #grid.camp { display: block; overflow-y: auto; padding-right: 20px; margin-right: -8px; }
@@ -348,6 +349,7 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
   <div class="title"><b id="name">Campaign</b><span class="muted"><span id="sub"></span><select id="jobpick" title="Slurm job" hidden style="margin:0 2px;padding:0 4px;font-size:12px"></select><span id="sub2"></span></span></div>
   <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware" id="htab">Hardware</button><button data-view="omnistat" id="otab" hidden>Omnistat</button><button data-view="materials" id="mtab" hidden>Materials</button><button data-view="screening" id="stab" hidden>Screening</button></div>
   <span class="pill" id="mode"><i></i><span></span></span>
+  <span class="brk"></span>
   <div class="stat"><span>Elapsed</span><b id="s-elapsed">–</b></div>
   <div class="stat cycle"><span>Cycle</span><b id="s-round">–</b></div>
   <div class="stat jobonly" id="s-agents-box"><span>Agents running</span><b id="s-agents">–</b></div>
