@@ -31,14 +31,14 @@ body { background: var(--page); color: var(--text); font: 13px/1.4 system-ui, -a
 h2 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text2); margin: 0 0 10px; }
 .muted { color: var(--text2); }
 
-header { display: flex; align-items: center; gap: clamp(12px, 1.1vw, 22px); }
+header { display: flex; align-items: center; gap: clamp(12px, 1.1vw, 22px); min-width: 0; }
 header .title span, .stat b { white-space: nowrap; }
 header .title { display: flex; flex-direction: column; min-width: 0; } header .title > * { overflow: hidden; text-overflow: ellipsis; }
 header .home { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-right: -8px; border: 1px solid var(--step); border-radius: 8px; color: var(--text); }
 header .home[hidden] { display: none; } header .home:hover { background: var(--wash); }
 header .home svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 header .title b { font-size: 20px; font-weight: 600; }
-.pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; background: var(--surface); }
+.pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; background: var(--surface); }
 .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--text2); }
 .pill.live i { background: var(--good); }
 .stat { display: flex; flex-direction: column; }
@@ -179,8 +179,8 @@ body.tlsplit .tlsub { display: flex; } #tl-stage { height: 30px; padding-top: 7p
 #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--surface); padding: 6px 9px; border-radius: 6px; font-size: 12px; max-width: 320px; display: none; z-index: 10; }
 #empty { grid-row: 2 / 4; display: none; place-items: center; color: var(--text2); font-size: 15px; }
 body.empty main, body.empty #timeline, body.empty #cview, body.empty #hview { display: none; }
-.tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); margin-right: auto; }
-.tabs button { font: inherit; font-weight: 600; border: 0; background: none; color: var(--text2); padding: 5px 14px; cursor: pointer; }
+.tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); margin-right: auto; flex: none; }
+.tabs button { font: inherit; font-weight: 600; border: 0; background: none; color: var(--text2); padding: 5px 12px; cursor: pointer; white-space: nowrap; }
 .tabs button.on { background: var(--text); color: var(--surface); }
 #cview { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 body:not(.view-campaign) #cview, body.view-campaign main { display: none; }
@@ -943,7 +943,8 @@ function renderAt() {
   else $("tl-legend").innerHTML = (M.observed ? [] : POOLS).map(k => `<span><i style="background:var(--${k})"></i>${k} ${use[k]}</span>`).join("") + (M.observed ? "" : `<span><i style="background:var(--health)"></i>health test ${M.tests.filter(([a, b]) => a <= T && T < b).length}</span><span class="muted">GPUs in use at playhead</span>`) + (M.omni.length ? `<span><i class="line"></i>measured utilization, in GPUs (Omnistat)</span>` : "");
   const atEnd = T >= M.t1 - 1e-6, mode = $("mode");
   mode.className = "pill" + (live && !M.ended ? " live" : "");
-  mode.lastElementChild.textContent = live && !M.ended ? "Live" : atEnd && M.ended ? "Complete" : "Replay";
+  mode.lastElementChild.textContent = live && !M.ended ? "Live" : atEnd && M.ended ? (M.fresh ? "Updated " + new Date(M.t1 * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : "Complete") : "Replay";
+  mode.title = atEnd && M.fresh ? "Time of the latest data in this copy; the run was still producing data" : "";
   $("b-live").classList.toggle("on", live && !M.ended);
   if ($("b-play").dataset.icon !== String(playing)) { $("b-play").dataset.icon = playing; $("b-play").innerHTML = playing ? ICON_PAUSE : ICON_PLAY; }
 
@@ -1535,7 +1536,7 @@ function jobEvents() {
 }
 function refresh() {
   const first = !M, shape = M && M.nodeNames.length + "/" + M.cellPool.size + "/" + (M.gh.size > 0) + "/" + (M.omni.length > 0);
-  M = build(jobEvents()); curPlan = null; $("otab").hidden = ![...M.ojobs.values()].some(j => j.s.length); $("htab").hidden = !$("otab").hidden || M.campView; if (view === "omnistat") drawOmni(); if (staticData) M.ended = true; setSpeeds();
+  M = build(jobEvents()); curPlan = null; $("otab").hidden = ![...M.ojobs.values()].some(j => j.s.length); $("htab").hidden = !$("otab").hidden || M.campView; if (view === "omnistat") drawOmni(); if (staticData) { M.ended = true; M.fresh = Date.now() / 1000 - M.t1 < 2700; } setSpeeds();
   G.left = M.camp ? 126 : 76;
   document.body.classList.remove("empty");
   $("name").textContent = campaign;
