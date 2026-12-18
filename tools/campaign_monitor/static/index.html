@@ -160,7 +160,9 @@ body.nobench #hview { grid-template-columns: minmax(0, 1fr) 430px; }
 .key i { background: var(--k); } .key i.queued { background: none; border: 1px dashed var(--text2); }
 .tlplot { position: relative; }
 .tlsub { display: none; height: 22px; align-items: center; justify-content: space-between; padding: 0 20px 0 0; font-size: 12px; }
-.tlsub b { font-weight: 600; color: var(--text2); width: var(--gut, 68px); text-align: right; white-space: nowrap; } #tl-llm { position: absolute; left: 0; right: 0; height: 30px; padding-top: 7px; border-top: 1px solid var(--step); pointer-events: none; }
+.tlsub b { font-weight: 600; color: var(--text2); width: var(--gut, 68px); text-align: right; white-space: nowrap; } #tl-llm, #tl-nodes { position: absolute; left: 0; right: 0; height: 30px; padding-top: 7px; border-top: 1px solid var(--step); pointer-events: none; }
+#tl .nodes { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; } #tl .nodesfill { fill: var(--accent); opacity: .14; } #tl .nodesmax { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linejoin: round; }
+.key i.ln { height: 2px; border-radius: 0; width: 16px; vertical-align: middle; }
 body.tlsplit .tlsub { display: flex; } #tl-stage { height: 30px; padding-top: 7px; border-top: 1px solid var(--step); } body.tlsplit.nosubs #tl-stage { display: none; }
 #tl .steplabel.out { fill: var(--text2); }
 #tl .future { fill: var(--surface); opacity: .62; pointer-events: none; }
@@ -414,7 +416,7 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 
 <section class="card" id="timeline">
   <div class="head"><h2>Campaign timeline</h2><div class="legend" id="tl-legend"></div></div>
-  <div class="tlwrap"><div class="tlsub" id="tl-stage"></div><div class="tlplot"><svg id="tl" height="236"></svg><div class="tlsub" id="tl-llm"></div></div></div>
+  <div class="tlwrap"><div class="tlsub" id="tl-stage"></div><div class="tlplot"><svg id="tl" height="236"></svg><div class="tlsub" id="tl-nodes"></div><div class="tlsub" id="tl-llm"></div></div></div>
   <div class="transport">
     <button id="b-start" title="Back to the start (Home)" aria-label="Back to the start"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="3" width="2" height="10" rx="0.5"/><path d="M13.5 3v10L6 8z"/></svg></button>
     <button id="b-prev" title="Step to the previous event (←)" aria-label="Previous event"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="ln" d="M10 3L5 8l5 5"/></svg></button>
@@ -829,12 +831,23 @@ $("smx").addEventListener("pointermove", e => {
 $("smx").addEventListener("pointerleave", () => tip());
 
 // ---------- timeline (static parts redrawn when the model changes)
-const G = { left: 76, right: 12, laneH: 22, laneGap: 5, healthH: 14, areaH: 92, axisH: 20 };
+const G = { left: 76, right: 12, laneH: 22, laneGap: 5, healthH: 14, areaH: 92, axisH: 20, nodeH: 52 };
+// Step series of nodes held by running Slurm jobs, with the running maximum.
+function nodeSeries() {
+  if (M.nodeS) return M.nodeS;
+  const ev = [], pts = []; let n = 0, k = 0, mx = 0;
+  for (const j of M.ojobs.values()) if (j.t0 != null && j.hosts.length) ev.push([j.t0, j.hosts.length, 1], [j.t1 ?? Infinity, -j.hosts.length, -1]);
+  ev.sort((a, b) => a[0] - b[0]);
+  for (const [t, dn, dk] of ev) { if (t === Infinity) break; n += dn; k += dk; mx = Math.max(mx, n); const l = pts[pts.length - 1]; if (l && l.t === t) Object.assign(l, { n, k, mx }); else pts.push({ t, n, k, mx }); }
+  return M.nodeS = { pts, peak: mx };
+}
+const nodesAt = t => { let r = { n: 0, k: 0, mx: 0 }; for (const p of nodeSeries().pts) { if (p.t > t) break; r = p; } return r; };
 function tlGeom() {
   const w = $("tl").clientWidth, agents = lanes().concat([...(M.camp?.lanes || []), "phase", "job step"].filter(l => M.steps.some(s => s.agent === l)));
-  const lanesH = agents.length * (G.laneH + G.laneGap), areaTop = lanesH + G.healthH + 14 + (M.campView ? 22 : 0);
+  const lanesH = agents.length * (G.laneH + G.laneGap), nodes = M.campView && nodeSeries().peak > 0, nodeTop = lanesH + 44, llmTop = lanesH + 5 + (nodes ? 47 + G.nodeH : 0);
+  const areaTop = M.campView ? llmTop + 45 : lanesH + G.healthH + 14;
   const span = Math.max(M.t1 - M.t0, 1);
-  return { w, agents, lanesH, areaTop, areaBot: areaTop + G.areaH, x: t => G.left + (t - M.t0) / span * (w - G.left - G.right), inv: px => M.t0 + Math.min(1, Math.max(0, (px - G.left) / (w - G.left - G.right))) * span, span };
+  return { w, agents, lanesH, nodes, nodeTop, nodeBot: nodeTop + G.nodeH, llmTop, areaTop, areaBot: areaTop + G.areaH, x: t => G.left + (t - M.t0) / span * (w - G.left - G.right), inv: px => M.t0 + Math.min(1, Math.max(0, (px - G.left) / (w - G.left - G.right))) * span, span };
 }
 function drawTimeline() {
   const g = tlGeom(), svg = $("tl"), parts = [], taken = {};
@@ -875,7 +888,14 @@ function drawTimeline() {
     }
     parts.push(`<line class="gridline" style="stroke:var(--axis)" x1="${G.left}" x2="${g.w - G.right}" y1="${g.areaBot}" y2="${g.areaBot}"/>`);
     for (let v = 0; v <= ymax; v += tick) parts.push((v ? `<line class="gridline" x1="${G.left}" x2="${g.w - G.right}" y1="${yc(v)}" y2="${yc(v)}"/>` : "") + `<text x="${G.left - 8}" y="${+yc(v) + 4}" text-anchor="end">${v.toLocaleString()}</text>`);
-    $("tl-llm").style.top = `${g.lanesH + 5}px`; document.querySelector(".tlwrap").style.setProperty("--gut", `${G.left - 8}px`);
+    $("tl-llm").style.top = `${g.llmTop}px`; $("tl-nodes").style.top = `${g.lanesH + 5}px`; $("tl-nodes").style.display = g.nodes ? "" : "none";
+    if (g.nodes) {
+      const ns = nodeSeries(), nraw = ns.peak / 2, nmag = 10 ** Math.floor(Math.log10(nraw)), nt = Math.max(1, [1, 2, 5, 10].find(k => k * nmag >= nraw) * nmag), nmax = Math.max(nt, Math.ceil(ns.peak / nt) * nt);
+      const yn = v => (g.nodeBot - v / nmax * G.nodeH).toFixed(1), step = key => { let d = `M${G.left},${yn(0)}`, prev = 0; for (const p of ns.pts) { const x = g.x(p.t).toFixed(1); d += `L${x},${yn(prev)}L${x},${yn(p[key])}`; prev = p[key]; } return d + `L${g.x(M.t1).toFixed(1)},${yn(prev)}`; };
+      for (let v = 0; v <= nmax; v += nt) parts.push(`<line class="gridline"${v ? "" : ' style="stroke:var(--axis)"'} x1="${G.left}" x2="${g.w - G.right}" y1="${yn(v)}" y2="${yn(v)}"/><text x="${G.left - 8}" y="${+yn(v) + 4}" text-anchor="end">${v}</text>`);
+      const act = step("n");
+      parts.push(`<path class="nodesfill" d="${act}L${g.x(M.t1).toFixed(1)},${yn(0)}Z"/><path class="nodes" d="${act}"/><path class="nodesmax" d="${step("mx")}"/>`);
+    } document.querySelector(".tlwrap").style.setProperty("--gut", `${G.left - 8}px`);
   } else {
   // stacked step areas, 2px surface gap between layers via stroke
   const ys = v => g.areaBot - v / (M.totalGpus || 1) * G.areaH;
@@ -941,7 +961,8 @@ function renderAt() {
   document.body.classList.toggle("nosubs", !M.camp?.subs.length); document.body.classList.toggle("tlsplit", M.campView); document.body.classList.toggle("campview", M.campView); document.body.classList.toggle("nocycle", M.camp?.cycle == null);
   if (ca) campStats(ca);
   if (M.campView) { const b = M.camp.bins[Math.min(M.camp.bins.length - 1, Math.floor(el / M.camp.B))]; $("tl-legend").innerHTML = ""; $("tl-stage").innerHTML = `<b>Slurm jobs</b>${campKey()}`;
-    $("tl-llm").innerHTML = `<b>LLM calls / min</b><span class="legend">${M.camp.series.map(k => `<span><i style="background:var(--${M.camp.color[k]})"></i>${esc(k)} ${Math.round(b[k])}</span>`).join("")}<span class="muted">at playhead</span></span>`; }
+    $("tl-llm").innerHTML = `<b>LLM calls / min</b><span class="legend">${M.camp.series.map(k => `<span><i style="background:var(--${M.camp.color[k]})"></i>${esc(k)} ${Math.round(b[k])}</span>`).join("")}<span class="muted">at playhead</span></span>`;
+    if (tlGeom().nodes) { const p = nodesAt(T); $("tl-nodes").innerHTML = `<b>Nodes in use</b><span class="legend key"><span><i class="ln" style="--k:var(--accent)"></i>active ${p.n} node${p.n === 1 ? "" : "s"} (${p.k} job${p.k === 1 ? "" : "s"})</span><span><i class="ln" style="--k:var(--text)"></i>max nodes</span><span class="muted">at playhead</span></span>`; } }
   else $("tl-legend").innerHTML = (M.observed ? [] : POOLS).map(k => `<span><i style="background:var(--${k})"></i>${k} ${use[k]}</span>`).join("") + (M.observed ? "" : `<span><i style="background:var(--health)"></i>health test ${M.tests.filter(([a, b]) => a <= T && T < b).length}</span><span class="muted">GPUs in use at playhead</span>`) + (M.omni.length ? `<span><i class="line"></i>measured utilization, in GPUs (Omnistat)</span>` : "");
   const atEnd = T >= M.t1 - 1e-6, mode = $("mode");
   mode.className = "pill" + (live && !M.ended ? " live" : "");
