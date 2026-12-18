@@ -254,6 +254,8 @@ table.oj th.by { color: var(--text); } table.oj th { cursor: pointer; } .ohint {
 .ograd.host { background: linear-gradient(90deg, var(--wash), var(--cpu)) !important; }
 .ograd { display: inline-block; width: 110px; height: 9px; border-radius: 2px; margin: 0 6px; background: linear-gradient(90deg, var(--wash), var(--accent)); vertical-align: -1px; }
 body:not(.view-materials) #mview, body.view-materials main, body.empty #mview { display: none; }
+body:not(.view-screening) #sview, body.view-screening main, body.empty #sview { display: none; }
+#sview { min-height: 0; min-width: 0; overflow: hidden; } #sview iframe { width: 100%; height: 100%; border: 0; display: block; }
 #hview > .card, .hcol > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .hcol { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
 .hcol > .card.grow { flex: 1 0 auto; } .hcol > .card:first-child { flex: 0 1 auto; min-height: 180px; } #hmap { overflow-y: auto; min-height: 0; }
@@ -319,7 +321,7 @@ table.acct { width: 100%; border-collapse: collapse; font-size: 12px; font-varia
 .nm2 .hc { height: 14px; border-radius: 2px; }
 .nm2 .hc.na { background: var(--wash); box-shadow: none; }
 .drill { margin-top: 10px; min-height: 52px; }
-body:not(.camp) .campstat, body:not(.camp) #smx, body.camp.nograph #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.view-omnistat .stat.jobonly, body.view-omnistat .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
+body:not(.camp) .campstat, body:not(.camp) #smx, body.camp.nograph #sg, body.camp .stat.sched, body.campview:not(.view-hardware) .stat.hw, body.campview:not(.view-hardware) .stat.omni, body.view-materials .stat.jobonly, body.view-materials .stat.cycle, body.view-screening .stat.jobonly, body.view-screening .stat.cycle, body.view-omnistat .stat.jobonly, body.view-omnistat .stat.cycle, body.campview:not(.has-omni) .stat.hw, body.campview.has-omni.view-hardware .campstat, body.campview.has-omni.view-hardware .stat.cycle, body.campview.has-omni.view-hardware .stat.jobonly { display: none; }
 body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 @media (max-width: 1500px) { body.campview .stat.jobonly { display: none; } }
 .stat span { white-space: nowrap; }
@@ -344,7 +346,7 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 <header>
   <a class="home" id="home" href="./" title="All campaigns" aria-label="All campaigns" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></a>
   <div class="title"><b id="name">Campaign</b><span class="muted"><span id="sub"></span><select id="jobpick" title="Slurm job" hidden style="margin:0 2px;padding:0 4px;font-size:12px"></select><span id="sub2"></span></span></div>
-  <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware" id="htab">Hardware</button><button data-view="omnistat" id="otab" hidden>Omnistat</button><button data-view="materials" id="mtab" hidden>Materials</button></div>
+  <div class="tabs"><button data-view="campaign">Campaign</button><button data-view="job">Job</button><button data-view="hardware" id="htab">Hardware</button><button data-view="omnistat" id="otab" hidden>Omnistat</button><button data-view="materials" id="mtab" hidden>Materials</button><button data-view="screening" id="stab" hidden>Screening</button></div>
   <span class="pill" id="mode"><i></i><span></span></span>
   <div class="stat"><span>Elapsed</span><b id="s-elapsed">–</b></div>
   <div class="stat cycle"><span>Cycle</span><b id="s-round">–</b></div>
@@ -390,6 +392,8 @@ body.nosubs .campjobs, body.camp.nocycle .stat.cycle { display: none; }
 </div>
 
 <div id="mview"></div>
+
+<div id="sview"></div>
 
 <div id="oview">
   <section class="card"><div class="head"><h2>Jobs with Omnistat data</h2><div class="legend" id="oj-n"></div></div>
@@ -1015,6 +1019,7 @@ function renderAt() {
   if (view === "campaign") renderCampaign();
   if (view === "hardware") renderHardware();
   if (view === "materials" && materials) MaterialsTab.setTime(T);
+  if (view === "screening") wallSend();
   if (cut !== feedCut) {
     feedCut = cut;
     $("feed").innerHTML = M.feed.slice(Math.max(0, cut - 80), cut).reverse().map(f =>
@@ -1132,7 +1137,7 @@ let view = new URLSearchParams(location.search).get("view"), viewChosen = !!view
 const jl = s => esc(s).replace(/\b\d{5,}(?:_\d+)?\b/g, id => M.ojobs.get(id)?.s.length ? `<a class="jl" data-ojob="${id}" title="Open in Omnistat" href="?campaign=${encodeURIComponent(campaign)}&view=omnistat&ojob=${id}">${id}</a>` : id);
 function setView(v) {
   if (v !== "omnistat" && new URLSearchParams(location.search).has("ojob")) { const u = new URL(location); u.searchParams.delete("ojob"); u.searchParams.set("view", v); history.replaceState(null, "", u); }
-  view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware"); document.body.classList.toggle("view-materials", v === "materials"); document.body.classList.toggle("view-omnistat", v === "omnistat");
+  view = v; document.body.classList.toggle("view-campaign", v === "campaign"); document.body.classList.toggle("view-hardware", v === "hardware"); document.body.classList.toggle("view-materials", v === "materials"); document.body.classList.toggle("view-screening", v === "screening"); document.body.classList.toggle("view-omnistat", v === "omnistat");
   document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === v));
   if (M) { stageKey = null; renderAt(); if (v === "omnistat") drawOmni(); }
 }
@@ -1481,10 +1486,21 @@ async function loadMaterials() {
   try {
     const data = await getJSON(`data/${encodeURIComponent(campaign)}-materials.json`);
     await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "materials-tab.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
-    MaterialsTab.mount($("mview"), data); materials = data; $("mtab").hidden = false;
-    if (view === "materials") setView(view);
-  } catch (e) { if (view === "materials") setView("job"); }
+    MaterialsTab.mount($("mview"), data); materials = data; $("mtab").hidden = $("stab").hidden = false;
+    if (view === "materials" || view === "screening") setView(view);
+  } catch (e) { if (view === "materials" || view === "screening") setView("job"); }
 }
+// Screening tab: the campaign's wall page in an iframe, driven by the dashboard clock.
+let wall = null, wallReady = false, wallT = null, wallEnd = 0;
+const wallVars = () => { const c = getComputedStyle(document.documentElement), o = { "--bg": c.getPropertyValue("--page").trim() }; for (const k of ["--surface", "--text", "--text2", "--border", "--wash"]) o[k] = c.getPropertyValue(k).trim(); return o; };
+function wallSend(vars) {
+  if (!materials) return;
+  if (!wall) { wall = document.createElement("iframe"); wall.title = "Screening wall"; wall.src = `prototypes/${campaign === "walloy-20261216-ft2" ? "wall" : "wall-" + encodeURIComponent(campaign)}.html#embed`; $("sview").append(wall); }
+  if (!wallReady || (!vars && T === wallT)) return;
+  wallT = T; wall.contentWindow.postMessage({ type: "materials-wall", t: T >= M.t1 ? Math.max(T, wallEnd) : T, ...(vars ? { vars: wallVars() } : {}) }, location.origin);
+}
+addEventListener("message", e => { if (wall && e.source === wall.contentWindow && e.data?.type === "materials-wall-ready") { wallReady = true; wallEnd = e.data.t1 || 0; wallSend(true); } });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => wallReady && wallSend(true));
 async function poll() {
   try {
     if (!listed) {
