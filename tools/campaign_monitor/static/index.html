@@ -1535,7 +1535,7 @@ function jobEvents() {
 }
 function refresh() {
   const first = !M, shape = M && M.nodeNames.length + "/" + M.cellPool.size + "/" + (M.gh.size > 0) + "/" + (M.omni.length > 0);
-  M = build(jobEvents()); curPlan = null; $("otab").hidden = ![...M.ojobs.values()].some(j => j.s.length); $("htab").hidden = !$("otab").hidden; if (view === "omnistat") drawOmni(); if (staticData) M.ended = true; setSpeeds();
+  M = build(jobEvents()); curPlan = null; $("otab").hidden = ![...M.ojobs.values()].some(j => j.s.length); $("htab").hidden = !$("otab").hidden || M.campView; if (view === "omnistat") drawOmni(); if (staticData) M.ended = true; setSpeeds();
   G.left = M.camp ? 126 : 76;
   document.body.classList.remove("empty");
   $("name").textContent = campaign;
@@ -1548,7 +1548,7 @@ function refresh() {
   if (live || first) T = M.t1;
   $("stage-legend").innerHTML = STATE_ORDER.filter(s => !M.camp || s !== "unknown").map(s => `<span>${badge(s)}${LABEL[s]}</span>`).join("");
   drawTimeline(); feedCut = -1;
-  if (!viewChosen) setView(M.overviews.length || M.camp?.cells.size ? "campaign" : "job"); else if (first) setView(view);
+  if (!viewChosen) setView(M.overviews.length || M.camp?.cells.size ? "campaign" : "job"); else if (first) setView(view === "hardware" && $("htab").hidden ? "job" : view);
   renderAt();
 }
 
