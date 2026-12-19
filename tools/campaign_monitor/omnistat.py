@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from campaign_monitor.run_dir import TelemetryDirs
@@ -140,9 +141,13 @@ class OmnistatSampler(threading.Thread):
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
         self.state_file.write_text(json.dumps(self.last))
 
-    def import_finished(self, work=None):
+    def _read_finished(self, job, end, db, binary, begin, step, work):
+        with serve_copy(db, binary, work) as vm:
+            return (collect(vm, begin, end, step) if end > begin else {}), processes(vm, epoch(job["ts"]), end, step)
+
+    def import_finished(self, work=None, workers=4):
         """Each finished job once: the samples after the last one stored live, read from a copy of its saved database."""
-        stored = 0
+        stored, todo = 0, []
         for job, end, job_dir in self.jobs(ended=True):
             jobid, step = str(job.get("slurm_jobid")), max(float(job.get("interval_s") or 10), 5.0)
             if self.last.get(f"done:{jobid}"):
@@ -153,23 +158,26 @@ class OmnistatSampler(threading.Thread):
                     self.warned.add(jobid)
                     print(f"omnistat samples for finished job {jobid}: " + ("no database" if binary else "no VictoriaMetrics binary (set AI4S_VICTORIA_BINARY)"), flush=True)
                 continue
-            begin = self.last.get(jobid, epoch(job["ts"]) - step) + step
-            try:
-                with serve_copy(db, binary, work) as vm:
-                    samples = collect(vm, begin, end, step) if end > begin else {}
-                    cmds = processes(vm, epoch(job["ts"]), end, step)
-            except (OSError, ValueError, KeyError) as e:
-                if jobid not in self.warned:
-                    self.warned.add(jobid)
-                    print(f"omnistat samples for finished job {jobid}: {e}", flush=True)
-                continue
-            if samples:
-                self._store(jobid, job, samples)
-                stored += len(samples)
-            if cmds:
-                self.store.append([{"campaign": self.campaign, "ts": end, "source": "omnistat", "kind": "omnistat.processes", "job": jobid, "stage": job.get("stage_id"), "data": {"cmd": cmds}}])
-            self.last[f"done:{jobid}"] = 1
-            self._save()
+            todo.append((jobid, job, end, (job, end, db, binary, self.last.get(jobid, epoch(job["ts"]) - step) + step, step, work)))
+        # Databases are read in parallel; the store and offsets are written from this thread only.
+        with ThreadPoolExecutor(max(1, workers)) as pool:
+            futures = {pool.submit(self._read_finished, *args): (jobid, job, end) for jobid, job, end, args in todo}
+            for future in as_completed(futures):
+                jobid, job, end = futures[future]
+                try:
+                    samples, cmds = future.result()
+                except (OSError, ValueError, KeyError) as e:
+                    if jobid not in self.warned:
+                        self.warned.add(jobid)
+                        print(f"omnistat samples for finished job {jobid}: {e}", flush=True)
+                    continue
+                if samples:
+                    self._store(jobid, job, samples)
+                    stored += len(samples)
+                if cmds:
+                    self.store.append([{"campaign": self.campaign, "ts": end, "source": "omnistat", "kind": "omnistat.processes", "job": jobid, "stage": job.get("stage_id"), "data": {"cmd": cmds}}])
+                self.last[f"done:{jobid}"] = 1
+                self._save()
         return stored
 
     def poll(self, now=None):
